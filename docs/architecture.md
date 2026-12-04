@@ -35,7 +35,7 @@ flowchart TD
 | API | ASP.NET Core Web API controllers, authentication, authorization handlers, middleware and dependency injection |
 | Worker | Deal scheduling, hold expiration and payment reconciliation via shared use cases |
 | PaymentMock | Charge creation, replay, lookup and durable simulated outcomes |
-| Angular | TypeScript and Angular Material customer and staff experiences |
+| Angular | Angular 21 client-side application with Angular Material 21, TypeScript and SCSS. Node.js 24 LTS is recommended for development. |
 
 Business modules are Identity and User Management, Deal Management, Reservation Management, Payment Management, Inventory and Stock Ledger, and Reporting and Reconciliation. Waitlist and Notifications are optional. Use .NET 10 and C#, FluentValidation or built-in validation, Serilog, OpenAPI and Swagger, xUnit, Testcontainers, WebApplicationFactory, k6, Git and GitHub. Choose compatible, supported dependency versions during implementation.
 
@@ -86,3 +86,5 @@ docker-compose.yml
 ```
 
 See the [implementation plan](implementation-plan.md#open-decisions) for unresolved design choices.
+
+The Angular application uses standalone customer and staff layouts in `frontend/dealdrop-web/src/app/layouts`. Lazy feature routes live in `features`, and reusable placeholder UI lives in `shared`. Angular HttpClient uses same-origin relative API paths under `/api/v1`. The development proxy targets the documented local API address.

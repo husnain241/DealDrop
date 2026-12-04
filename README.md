@@ -7,7 +7,7 @@ DealDrop is a single-company flash-deal reservation platform. Staff schedule lim
 | Area | Technology |
 | --- | --- |
 | Backend | ASP.NET Core (.NET 10) |
-| Frontend | Angular |
+| Frontend | Angular 21, Angular Material 21, TypeScript, SCSS |
 | Database | PostgreSQL |
 | Supporting infrastructure | Redis and Docker Compose |
 | Repository | Monorepo |
@@ -15,7 +15,7 @@ DealDrop is a single-company flash-deal reservation platform. Staff schedule lim
 
 ## Development status
 
-The .NET 10 backend foundation includes an API, Worker, independent PaymentMock, three class libraries, and three xUnit test projects. The API and PaymentMock expose process-only health checks. Business features, automated tests, the Angular frontend, and Docker configuration are pending.
+The .NET 10 backend foundation includes an API, Worker, independent PaymentMock, three class libraries, and three xUnit test projects. The API and PaymentMock expose process-only health checks. The Angular foundation provides customer and staff layouts with placeholder routes and routing tests. Business features and Docker configuration are pending.
 
 ## Build the backend
 
@@ -34,6 +34,22 @@ dotnet run --project src/DealDrop.PaymentMock --no-build -- --urls http://localh
 ```
 
 Both hosts serve `GET /health` and expose the OpenAPI document at `/openapi/v1.json` in Development. Health reflects process availability only.
+
+## Run the frontend
+
+Use Node.js 24 LTS. From the repository root, run the following in PowerShell.
+
+```powershell
+cd frontend/dealdrop-web
+npm ci
+npm start
+```
+
+Open `http://localhost:4200` for the customer area or `http://localhost:4200/staff` for the staff area. In a separate terminal, start the main API with the command above when testing the proxy. The Angular development server forwards relative `/api/v1` requests to `http://localhost:5080`.
+
+From `frontend/dealdrop-web`, run `npm run build` for a production build or `npm test -- --watch=false` for the foundation tests.
+
+When authentication is implemented, serve the app and API through the same HTTPS origin. The API will issue Secure, HttpOnly, SameSite session cookies, and the client and API must agree on antiforgery token delivery and validation for mutations. The API enforces authorization. Browser storage must remain free of authentication credentials.
 
 ## Documentation
 

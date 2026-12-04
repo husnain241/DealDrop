@@ -15,7 +15,7 @@ Before Day 1, confirm a Docker-capable development or verification environment f
 
 | Decision | Status |
 | --- | --- |
-| Angular, Node.js and dependency versions | Open. Select compatible supported versions before scaffolding. |
+| Frontend toolchain | Angular and Angular Material 21 are selected. Node.js 24 LTS is recommended. The frontend lockfile records the resolved dependencies. |
 | Configured currency | Open. Sample API payloads use USD for illustration. |
 | Local HTTPS certificate setup | Open. Secure cookie and same-origin flows require a working HTTPS setup. |
 | Admin stock-adjustment boundaries | Open. Clarify allowed roles, states and adjustment limits, including Deal Manager permissions. |
