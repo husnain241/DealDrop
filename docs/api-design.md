@@ -1,0 +1,126 @@
+# REST API design
+
+The main API uses `/api/v1`. PaymentMock exposes its own internal routes. Resource paths use UUIDs unless specified otherwise. Use camelCase JSON, ISO 8601 UTC timestamps, DTOs and pagination for collections.
+
+## Main endpoints
+
+| Method and path | Permission and purpose |
+| --- | --- |
+| POST /auth/register | Public, create Customer account |
+| POST /auth/login | Public, rate limited, establish session |
+| POST /auth/logout | Authenticated, revoke current session |
+| GET /auth/me | Authenticated, read current user |
+| GET /auth/csrf | Public, bootstrap anti-CSRF token |
+| GET /users | Admin, list users |
+| GET /users/{id} | Admin, read user |
+| POST /users/staff | Admin, create staff account |
+| PATCH /users/{id}/role | Admin, change role and revoke affected sessions |
+| PATCH /users/{id}/status | Admin, change active status and revoke sessions on deactivation |
+| GET /deals | Customer-facing list of upcoming and live deals; anonymous access open |
+| GET /deals/{id} | Customer-facing deal detail; anonymous access and visibility outside the browse window open |
+| GET /staff/deals | Admin all, Deal Manager own |
+| GET /staff/deals/{id} | Admin all, Deal Manager own |
+| POST /staff/deals | Deal Manager creates a deal; Admin creation policy open |
+| PUT /staff/deals/{id} | Staff with deal access and permitted state. Deal Managers cannot edit after activation into Live. See the [open decisions](implementation-plan.md#open-decisions) for direct activation into SoldOut and Admin edit boundaries. |
+| POST /staff/deals/{id}/schedule | Staff with deal access and valid Draft transition |
+| POST /staff/deals/{id}/stock-adjustments | Administrative adjustment; exact role, state and quantity boundaries open |
+| POST /deals/{id}/reservations | Customer, reserve units with idempotency key |
+| GET /reservations/me | Customer, list own reservations |
+| GET /reservations/{id} | Customer, read owned reservation |
+| GET /reservations/{id}/history | Customer, read owned reservation history |
+| POST /reservations/{id}/cancel | Customer, cancel eligible owned hold |
+| GET /staff/reservations | Admin all, Deal Manager for own deals |
+| GET /staff/reservations/{id} | Admin all, Deal Manager for own deals |
+| POST /reservations/{id}/payments | Customer, pay eligible owned hold with idempotency key |
+| GET /reservations/{id}/payments | Customer, list payment attempts for owned reservation |
+| GET /payments/{id} | Customer, read payment for owned reservation |
+| GET /orders/me | Customer, list own orders |
+| GET /orders/{id} | Customer, read owned order |
+| GET /staff/deals/{id}/inventory | Admin all, Deal Manager own |
+| GET /staff/deals/{id}/ledger | Admin all, Deal Manager own |
+| GET /staff/deals/{id}/reconciliation | Admin all, Deal Manager own |
+| GET /health | Operational probe, minimal status |
+
+## PaymentMock endpoints
+
+| Method and path | Permission and purpose |
+| --- | --- |
+| POST /charges | Authorized internal caller, create or replay a charge |
+| GET /charges/{idempotencyKey} | Authorized internal caller, look up charge status |
+| GET /health | Operational probe, minimal status |
+
+| Test card | Scenario |
+| --- | --- |
+| 4242 4242 4242 4242 | Approved |
+| 4000 0000 0000 0002 | Declined |
+| 4000 0000 0000 0119 | Timeout response delayed 15 seconds |
+
+Reject all other card numbers. Support configurable response delays and random decline and timeout rates for load testing. Persist the outcome and any resolution deadline once per provider key. Only last four digits and safe simulation parameters may be retained. Precedence between forced test-card outcomes and randomized load mode, and the secure internal replay representation, remain open.
+
+## Example payloads
+
+Registration request for `POST /api/v1/auth/register`. The API assigns the Customer role.
+
+```json
+{"fullName":"Sample Customer","email":"customer@example.test","password":"example-only-passphrase"}
+```
+
+Reservation request for `POST /api/v1/deals/{id}/reservations` with header `Idempotency-Key: sample-reserve-01`.
+
+```json
+{"quantity":2}
+```
+
+Illustrative `201 Created` response.
+
+```json
+{"id":"1fb3614a-e206-4d20-a8fb-f376ea67f614","quantity":2,"status":"Held","expiresAt":"2026-12-04T12:05:00Z","unitPrice":12.50,"currency":"USD"}
+```
+
+Payment request for `POST /api/v1/reservations/{id}/payments` with header `Idempotency-Key: sample-pay-01`.
+
+```json
+{"testCardNumber":"40000000000119"}
+```
+
+Illustrative `202 Accepted` response. Use its payment ID to query current status.
+
+```json
+{"id":"2273992d-5979-4d89-8300-dba0d223d206","status":"Pending"}
+```
+
+Example Problem Details response.
+
+```json
+{"type":"about:blank","title":"Insufficient stock","status":409,"code":"INSUFFICIENT_STOCK","traceId":"example-trace-id"}
+```
+
+Examples are illustrative, including currency. The server derives identity from the session, uses server-side prices and currency, calculates amounts and determines expiration. Validate required fields, formats, quantities, supported test cards and keys at the boundary. Check ownership, stock, limits, resource state and deadlines in the relevant use case. Require anti-CSRF protection for state-changing requests.
+
+## Response and error conventions
+
+| Status | Meaning and applicable error codes |
+| --- | --- |
+| 200 | Successful read or approved payment |
+| 201 | Resource created |
+| 202 | Payment pending |
+| 400 | `VALIDATION_FAILED`, `INVALID_TEST_CARD` |
+| 401 | Missing or invalid authentication, `INVALID_CREDENTIALS` for failed login |
+| 403 | `FORBIDDEN` |
+| 404 | `RESOURCE_NOT_FOUND`, including concealed resources |
+| 409 | `EMAIL_ALREADY_EXISTS`, `DEAL_NOT_LIVE`, `INSUFFICIENT_STOCK`, `CUSTOMER_LIMIT_EXCEEDED`, `HOLD_EXPIRED`, `INVALID_STATE_TRANSITION`, `PAYMENT_ALREADY_PENDING`, `IDEMPOTENCY_CONFLICT` |
+| 422 | `PAYMENT_DECLINED` after definitive decline |
+| 429 | `RATE_LIMIT_EXCEEDED` |
+| 503 | `SERVICE_UNAVAILABLE` |
+
+Use Problem Details with a machine-readable `code` and `traceId`. Keep internal exceptions and sensitive details private.
+
+## Idempotency
+
+Require `Idempotency-Key` on Reserve and Pay. Scope keys by authenticated user and operation. Fingerprint the target and material request fields using a representation safe to persist. Reserve commits its replay response with the hold. A matching repeat replays the recorded result without new side effects. The same key with different input returns `409 IDEMPOTENCY_CONFLICT`. Serialize concurrent claims at the database. Payment duplicates reuse the persisted attempt and provider key, including during an uncertain result. A deliberate retry after definitive decline uses a new key.
+
+Authenticate and enforce resource access before returning stored data. Resolve an existing authorized replay before checking mutable eligibility such as stock, hold expiry or reservation status. A payment made with a different key cannot bypass the reservation's existing pending or approved attempt. A transport failure after the payment claim commits leaves the attempt pending and returns `202` when the API can respond.
+
+The client can use GET payment endpoints for the latest state after a `202`. Confirm whether subsequent POST replays should return the original `202` or the latest definitive result. Key limits, retention and exact replay semantics for in-flight claims remain open. PaymentMock uses an independent unique provider key and rejects reuse with materially different parameters.
+
+The supplied endpoint list covers inventory, ledger and reconciliation. The contract for mandatory Admin analytics access remains open alongside the scope of optional staff analytics and date filtering.

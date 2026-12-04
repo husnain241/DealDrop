@@ -1,0 +1,87 @@
+# Architecture
+
+DealDrop uses a modular monolith with Clean Architecture. The API and Worker are separate processes sharing use cases and invariants. The mock provider is an independent ASP.NET Core Minimal API with its own data.
+
+```mermaid
+flowchart LR
+  Browser[Browser running Angular] --> Nginx[Nginx serving Angular assets]
+  Nginx -->|Proxy API requests| API
+  API --> MainDB[(dealdrop_db)]
+  Worker --> MainDB
+  API --> Redis
+  Worker --> Redis
+  API --> PaymentMock
+  Worker --> PaymentMock
+  PaymentMock --> MockDB[(payment_mock_db)]
+```
+
+```mermaid
+flowchart TD
+  API[DealDrop.Api] --> Application[DealDrop.Application]
+  API --> Infrastructure[DealDrop.Infrastructure]
+  Worker[DealDrop.Worker] --> Application
+  Worker --> Infrastructure
+  Infrastructure --> Application
+  Infrastructure --> Domain[DealDrop.Domain]
+  Application --> Domain
+  PaymentMock[DealDrop.PaymentMock]
+```
+
+| Component | Responsibility |
+| --- | --- |
+| Domain | Entities, business rules, invariants and state transitions |
+| Application | Use cases, DTOs, interfaces, validation and orchestration |
+| Infrastructure | EF Core, Npgsql, PostgreSQL, Identity, sessions, Redis and provider HTTP integration |
+| API | ASP.NET Core Web API controllers, authentication, authorization handlers, middleware and dependency injection |
+| Worker | Deal scheduling, hold expiration and payment reconciliation via shared use cases |
+| PaymentMock | Charge creation, replay, lookup and durable simulated outcomes |
+| Angular | TypeScript and Angular Material customer and staff experiences |
+
+Business modules are Identity and User Management, Deal Management, Reservation Management, Payment Management, Inventory and Stock Ledger, and Reporting and Reconciliation. Waitlist and Notifications are optional. Use .NET 10 and C#, FluentValidation or built-in validation, Serilog, OpenAPI and Swagger, xUnit, Testcontainers, WebApplicationFactory, k6, Git and GitHub. Choose compatible, supported dependency versions during implementation.
+
+## Reservation and payment
+
+Reservation claims an idempotency key, locks the deal, validates the live period, stock and customer allocation, then persists the hold, inventory movement, history and response in one transaction.
+
+```mermaid
+sequenceDiagram
+  participant C as Customer
+  participant A as API
+  participant D as DealDrop DB
+  participant P as PaymentMock
+  participant W as Worker
+  C->>A: Pay with idempotency key
+  A->>D: Transaction A claims eligible hold and persists attempt
+  A->>P: Submit using persisted provider key
+  alt Definitive response
+    P-->>A: Approved or declined
+    A->>D: Transaction B finalizes result
+  else Timeout or crash
+    W->>D: Read durable due attempts
+    W->>P: Look up key and resubmit only if missing
+    W->>D: Finalize definitive result or schedule retry
+  end
+```
+
+The deal lock serializes stock writes for one deal and permits work on different deals concurrently. Keep lock durations short. Durable payment attempts make recovery possible after an HTTP timeout, process crash or lost local response. Pending attempts can keep stock held beyond the original deadline. Backoff and operational alerts address prolonged uncertainty. Redis supports auxiliary functions. PostgreSQL owns inventory correctness. Keep the design free of generic repositories, CQRS frameworks, MediatR, event sourcing, Kafka, Kubernetes and distributed inventory locks.
+
+## Security and deployment
+
+Use ASP.NET Core Identity with custom Argon2id hashing, opaque revocable session cookies and active-account checks on protected requests. Revoke sessions on logout, deactivation or role changes as applicable. Use HTTPS and same-origin Nginx routing where practical, with CSRF protection for mutations and centralized role, ownership and state policies. Parameterize SQL, expose DTOs, exclude credentials, tokens and full card data from logs, and protect internal payment endpoints. Use environment-based secrets and separate database credentials.
+
+Future Compose services are `frontend`, `api`, `worker`, `payment-mock`, `postgres` and `redis`. One PostgreSQL server hosts two logical databases with separate credentials. Use persistent volumes, health checks and minimal public exposure. Docker is not configured locally.
+
+## Target repository layout
+
+```text
+AGENTS.md, README.md, AI_USAGE.md, .gitignore, .gitattributes, .editorconfig
+docs/
+src/DealDrop.{Domain,Application,Infrastructure,Api,Worker,PaymentMock}/
+frontend/dealdrop-web/
+tests/DealDrop.{UnitTests,IntegrationTests,PaymentMock.Tests}/
+scripts/load-tests/
+docker-compose.yml
+.env.example
+```
+
+See the [implementation plan](implementation-plan.md#open-decisions) for unresolved design choices.
