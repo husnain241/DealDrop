@@ -1,0 +1,8 @@
+{
+  "/api/v1": {
+    "target": "http://localhost:5080"
+  },
+  "/api/v1/**": {
+    "target": "http://localhost:5080"
+  }
+}
