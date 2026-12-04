@@ -75,6 +75,7 @@ Future Compose services are `frontend`, `api`, `worker`, `payment-mock`, `postgr
 
 ```text
 AGENTS.md, README.md, AI_USAGE.md, .gitignore, .gitattributes, .editorconfig
+DealDrop.slnx, Directory.Build.props, global.json
 docs/
 src/DealDrop.{Domain,Application,Infrastructure,Api,Worker,PaymentMock}/
 frontend/dealdrop-web/

@@ -15,7 +15,25 @@ DealDrop is a single-company flash-deal reservation platform. Staff schedule lim
 
 ## Development status
 
-Requirements, architecture, and implementation plans are documented. Application scaffolding, Docker configuration, and runtime verification are pending.
+The .NET 10 backend foundation includes an API, Worker, independent PaymentMock, three class libraries, and three xUnit test projects. The API and PaymentMock expose process-only health checks. Business features, automated tests, the Angular frontend, and Docker configuration are pending.
+
+## Build the backend
+
+Install .NET SDK 10.0.401 or a later patch in the same feature band. Run these commands from the repository root.
+
+```powershell
+dotnet restore DealDrop.slnx
+dotnet build DealDrop.slnx --no-restore
+```
+
+To check the local hosts, run each command in a separate PowerShell terminal.
+
+```powershell
+dotnet run --project src/DealDrop.Api --no-build -- --urls http://localhost:5080 --environment Development
+dotnet run --project src/DealDrop.PaymentMock --no-build -- --urls http://localhost:5081 --environment Development
+```
+
+Both hosts serve `GET /health` and expose the OpenAPI document at `/openapi/v1.json` in Development. Health reflects process availability only.
 
 ## Documentation
 
