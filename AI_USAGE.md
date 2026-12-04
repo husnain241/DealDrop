@@ -7,3 +7,5 @@ Use this document to record AI assistance that materially contributes to DealDro
 | Date | Tool | Task and AI contribution | Result | Review and verification |
 | --- | --- | --- | --- | --- |
 | 2026-12-04 | Codex | Created the README, Git ignore rules, EditorConfig settings, and this activity log for repository initialization. | Four root files added. | See the initialization summary for verification. |
+| 2026-12-04 | Codex | Used the user-supplied specification to draft the project documentation, contributor instructions, and Git attributes, and updated the README and this log. | AI-generated documentation and configuration text added to the working tree. | Human review has not been recorded. |
+| 2026-12-04 | Codex | Reviewed project documents against the supplied requirements and corrected consistency gaps in security, inventory, payment recovery and acceptance criteria. | Documentation revisions and open decisions recorded. | Checked local links, JSON examples and Mermaid syntax. Human review has not been recorded. |

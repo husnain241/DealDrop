@@ -1,0 +1,75 @@
+# Business rules
+
+## Deal lifecycle
+
+```mermaid
+stateDiagram-v2
+  [*] --> Draft
+  Draft --> Scheduled: schedule
+  Scheduled --> Live: activation due and stock available
+  Scheduled --> SoldOut: activation due and no stock
+  Live --> SoldOut: available reaches zero
+  SoldOut --> Live: stock available before end
+  Scheduled --> Ended: end reached
+  Live --> Ended: end reached
+  SoldOut --> Ended: end reached
+  Ended --> [*]
+```
+
+Reject invalid transitions and apply time checks even when scheduled processing lags. Existing eligible holds may be paid after the deal ends. Deal Managers cannot edit deals after going live. The exact protected fields, treatment of a deal that activates directly into SoldOut, and post-activation adjustment permissions need clarification. Manual ending remains open.
+
+## Reservation and payment lifecycle
+
+```mermaid
+stateDiagram-v2
+  [*] --> Held: create
+  Held --> PaymentPending: claim before expiry
+  Held --> Cancelled: eligible customer cancellation
+  Held --> Expired: reach deadline
+  PaymentPending --> Confirmed: definitive approval
+  PaymentPending --> Held: decline before expiry
+  PaymentPending --> Expired: decline at or after expiry
+  Confirmed --> [*]
+  Cancelled --> [*]
+  Expired --> [*]
+```
+
+```mermaid
+stateDiagram-v2
+  [*] --> Pending
+  Pending --> Pending: timeout or uncertainty
+  Pending --> Approved: definitive approval
+  Pending --> Declined: definitive decline
+  Approved --> [*]
+  Declined --> [*]
+```
+
+Only eligible Held reservations can start payment. A successful eligible database claim before the deadline protects the hold. At or after expiry, refuse a new claim. The boundary case where validation precedes the deadline and commit follows it remains open. Cancellation is prohibited during PaymentPending. Decline leaves the original expiry unchanged, and intentional retry after definitive decline requires a new idempotency key. Refunds and confirmed-order cancellations are outside MVP scope. Pending attempts retain stock even after expiry or when reconciliation retries accumulate.
+
+## Inventory and allocation
+
+| Movement | Total | Available | Held | Sold |
+| --- | --- | --- | --- | --- |
+| Initialize | +quantity | +quantity | 0 | 0 |
+| Reserve | 0 | −quantity | +quantity | 0 |
+| Cancel or expire | 0 | +quantity | −quantity | 0 |
+| Confirm | 0 | 0 | −quantity | +quantity |
+| Adjust | signed change | same signed change | 0 | 0 |
+
+Balances remain non-negative and total equals available plus held plus sold. Sum ledger deltas from zero, including initialization, to reproduce all balances. Release held units exactly once. Count Held, PaymentPending and Confirmed toward a customer's limit, including expired-by-clock holds until the release commits. Persist history with each reservation state change.
+
+Create the initial Held history entry with a null previous status. Update deal state in the same stock transaction when a movement crosses the sold-out threshold. The end deadline takes precedence over activation or reopening. Run reconciliation against a consistent database snapshot of balances and ledger totals so concurrent commits cannot create a false discrepancy.
+
+## Transactions and recovery
+
+Use PostgreSQL Read Committed and `SELECT FOR UPDATE`. All inventory writers lock the deal row. Acquire locks in order: idempotency record when applicable, deal, reservation, payment attempt. Use deterministic ordering within each type. After acquisition, validate timing with `clock_timestamp()`, state, stock and customer allocation. Use bounded whole-transaction deadlock retries with the same idempotency keys.
+
+1. Reserve claims or resolves the key, locks the deal, validates eligibility, creates the hold, moves stock, appends the ledger and history, saves the replay-safe response and commits.
+2. In transaction A, resolve payment idempotency before checking whether a new claim is eligible. Validate ownership, hold state and deadline under the required locks. Atomically link the Pay key to the pending attempt, store the provider key, safe recovery parameters and initial reconciliation due time, then move the reservation to PaymentPending, append history and commit.
+3. Submit the charge outside any database transaction. The proposed API timeout is five seconds. Return a pending result when the provider outcome is uncertain after transaction A succeeds.
+4. Transaction B reacquires locks and validates the current attempt. Approval confirms the reservation, creates the order, moves held to sold and appends history and ledger. Definitive decline returns the reservation to Held or expires it and releases stock based on the original deadline. Reprocessing a finalized attempt must produce no duplicate side effects. Any update to an idempotency record follows the same lock order.
+5. The Worker finds due pending attempts, queries the original provider key and safely resubmits identical parameters with that key after an authenticated provider response confirms that the charge is absent. Treat transport errors, timeouts and unavailable lookups as uncertain. API and Worker submissions may race, so the provider must claim the key atomically and retain the first outcome and deadline. Retry uncertainty with backoff and alert on prolonged uncertainty. Keep stock protected until the outcome is definitive.
+
+Cancellation and expiration take the deal and reservation locks and recheck state before releasing stock. If a payment claim has committed, both leave the protected stock held. Expiration processes only Held reservations at or after their deadline.
+
+PaymentMock persists the chosen scenario, outcome and any completion deadline before responding. It must survive cancellation and restart without selecting a new outcome. Safe scenario parameters must support recovery of an unsubmitted charge without storing the original card number. The secure replay representation and internal provider contract need confirmation.

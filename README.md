@@ -1,6 +1,6 @@
 # DealDrop
 
-DealDrop is a web application for discovering and sharing deals. It is planned as a modular monolith in a single repository, with Clean Architecture principles guiding module boundaries and dependencies.
+DealDrop is a single-company flash-deal reservation platform. Staff schedule limited-stock deals, and customers reserve units for a fixed duration and complete simulated payments. The planned monorepo uses a modular monolith with Clean Architecture principles.
 
 ## Technology stack
 
@@ -15,4 +15,15 @@ DealDrop is a web application for discovering and sharing deals. It is planned a
 
 ## Development status
 
-DealDrop is in repository initialization. Application scaffolding and infrastructure configuration are pending.
+Requirements, architecture, and implementation plans are documented. Application scaffolding, Docker configuration, and runtime verification are pending.
+
+## Documentation
+
+- [Requirements and acceptance criteria](docs/requirements.md)
+- [Architecture and recovery workflows](docs/architecture.md)
+- [Logical database design](docs/database-design.md)
+- [REST API design](docs/api-design.md)
+- [Business rules and state machines](docs/business-rules.md)
+- [Assignment design summary](docs/design-document.md)
+- [Four-day implementation plan](docs/implementation-plan.md)
+- [Contributor instructions](AGENTS.md) and [AI usage log](AI_USAGE.md)
