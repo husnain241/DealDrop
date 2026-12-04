@@ -1,0 +1,98 @@
+# .NET build and package artifacts
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+artifacts/
+*.nupkg
+*.snupkg
+*.publishsettings
+
+# Angular and Node.js artifacts
+node_modules/
+dist/
+out-tsc/
+.angular/
+.nx/cache/
+.npm/
+.pnpm-store/
+.yarn/cache/
+.yarn/unplugged/
+.yarn/install-state.gz
+*.tsbuildinfo
+.eslintcache
+
+# Visual Studio and VS Code local settings
+.vs/
+.vscode/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.code-workspace
+*.rsuser
+
+# Environment files and local secrets
+.env
+.env.*
+!.env.example
+secrets.json
+appsettings.Local.json
+appsettings.*.Local.json
+*.pubxml.user
+*.pfx
+*.p12
+*.key
+*.pem
+
+# Logs
+logs/
+*.log
+*.log.*
+
+# Test results and coverage
+[Tt]est[Rr]esults/
+test-results/
+coverage/
+.nyc_output/
+*.trx
+*.coverage
+*.coveragexml
+lcov.info
+
+# Local database files and service data
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.mdf
+*.ldf
+pgdata/
+redis-data/
+dump.rdb
+appendonly.aof
+
+# Temporary files
+.cache/
+.temp/
+.tmp/
+tmp/
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*~
+
+# OS-specific files
+.DS_Store
+.AppleDouble
+.Spotlight-V100/
+.Trashes/
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/

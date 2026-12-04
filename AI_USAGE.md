@@ -1,0 +1,9 @@
+# AI-assisted development
+
+Use this document to record AI assistance that materially contributes to DealDrop, such as design decisions, code changes, tests, or documentation. Summarize what the tool contributed, what was adopted or revised, and how the result was verified. Keep credentials, private data, and sensitive prompt contents out of the record.
+
+## Activity log
+
+| Date | Tool | Task and AI contribution | Result | Review and verification |
+| --- | --- | --- | --- | --- |
+| 2026-12-04 | Codex | Created the README, Git ignore rules, EditorConfig settings, and this activity log for repository initialization. | Four root files added. | See the initialization summary for verification. |
