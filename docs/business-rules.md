@@ -18,6 +18,8 @@ stateDiagram-v2
 
 Reject invalid transitions and apply time checks even when scheduled processing lags. Existing eligible holds may be paid after the deal ends. Deal Managers cannot edit deals after going live. The exact protected fields, treatment of a deal that activates directly into SoldOut, and post-activation adjustment permissions need clarification. Manual ending remains open.
 
+The domain currently exposes deal-detail updates only in Draft. Scheduled edits and role-specific edit permissions remain open for the application milestone.
+
 ## Reservation and payment lifecycle
 
 ```mermaid
@@ -57,6 +59,8 @@ Only eligible Held reservations can start payment. A successful eligible databas
 | Adjust | signed change | same signed change | 0 | 0 |
 
 Balances remain non-negative and total equals available plus held plus sold. Sum ledger deltas from zero, including initialization, to reproduce all balances. Release held units exactly once. Count Held, PaymentPending and Confirmed toward a customer's limit, including expired-by-clock holds until the release commits. Persist history with each reservation state change.
+
+Initialization may record zero units, so a deal can start with empty inventory. A stock adjustment requires a nonzero delta.
 
 Create the initial Held history entry with a null previous status. Update deal state in the same stock transaction when a movement crosses the sold-out threshold. The end deadline takes precedence over activation or reopening. Run reconciliation against a consistent database snapshot of balances and ledger totals so concurrent commits cannot create a false discrepancy.
 
