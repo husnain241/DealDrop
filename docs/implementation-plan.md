@@ -31,4 +31,4 @@ Before Day 1, confirm a Docker-capable development or verification environment f
 | Deal editing and visibility | Confirm which Scheduled edits are allowed, who can schedule, and whether sold-out or ended deals are visible through customer detail routes. |
 | Reviewer and load accounts | Confirm whether the Customer reviewer is included in the 50 seeded customers and how the load harness provisions 1,000 distinct customers. |
 
-Docker is not configured locally. Installation and runtime verification belong to implementation. Review the documentation and render the Mermaid diagrams before submission. Run the acceptance checks once their corresponding features exist.
+Docker Desktop and the local Compose configuration are available for the infrastructure milestone. Review the documentation and render the Mermaid diagrams before submission. Run the acceptance checks once their corresponding features exist.

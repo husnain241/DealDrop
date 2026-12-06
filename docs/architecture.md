@@ -69,7 +69,9 @@ The deal lock serializes stock writes for one deal and permits work on different
 
 Use ASP.NET Core Identity with custom Argon2id hashing, opaque revocable session cookies and active-account checks on protected requests. Revoke sessions on logout, deactivation or role changes as applicable. Use HTTPS and same-origin Nginx routing where practical, with CSRF protection for mutations and centralized role, ownership and state policies. Parameterize SQL, expose DTOs, exclude credentials, tokens and full card data from logs, and protect internal payment endpoints. Use environment-based secrets and separate database credentials.
 
-Future Compose services are `frontend`, `api`, `worker`, `payment-mock`, `postgres` and `redis`. One PostgreSQL server hosts two logical databases with separate credentials. Use persistent volumes, health checks and minimal public exposure. Docker is not configured locally.
+The local Compose stack defines `frontend`, `api`, `worker`, `payment-mock`, `postgres` and `redis`. PostgreSQL hosts two logical databases with separate runtime and migration roles. PostgreSQL and Redis use persistent volumes. Nginx and PostgreSQL publish loopback-only ports. Nginx proxies same-origin traffic across the web network to the API, which also joins the backend network. Compose checks all six services. The Worker probe confirms its process is running. See the [development stack instructions](../README.md#run-the-development-stack).
+
+Redis requires authentication on the backend network. A file secret supplies the password, and the Redis ACL is generated on tmpfs. The API and Worker have the secret file available for future use.
 
 ## Target repository layout
 
@@ -81,6 +83,8 @@ src/DealDrop.{Domain,Application,Infrastructure,Api,Worker,PaymentMock}/
 frontend/dealdrop-web/
 tests/DealDrop.{UnitTests,IntegrationTests,PaymentMock.Tests}/
 scripts/load-tests/
+docker/postgres/
+docker/redis/
 docker-compose.yml
 .env.example
 ```

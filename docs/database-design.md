@@ -76,3 +76,5 @@ erDiagram
 | charges | `(resolve_at)` for Pending |
 
 Use constraint-backed indexes where they cover the same lookup. Normalize identities, roles, reservations, attempts and orders into separate tables. Store inventory balances for efficient writes and reads alongside independently summable ledger entries. Preserve reservation prices, charge amounts and order totals as historical snapshots. Status history, the ledger and replay responses preserve audit and replay data.
+
+Each Compose database has a migration role and a runtime role. The migration role creates and owns schema objects in its assigned database. The runtime role can connect and use the schema. Migrations grant table and sequence permissions explicitly to the runtime role. Grant only `SELECT` and `INSERT` on the stock ledger and keep its ownership with the migration role.
