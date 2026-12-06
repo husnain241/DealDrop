@@ -11,42 +11,25 @@ public sealed class StockLedgerEntry
         Guid? actorUserId,
         ActorType actorType,
         StockMovementType movementType,
-        InventoryDelta delta,
+        int totalDelta,
+        int availableDelta,
+        int heldDelta,
+        int soldDelta,
         string reason,
-        DateTimeOffset now)
+        DateTimeOffset createdAt)
     {
-        Id = DomainValidation.Id(id, nameof(id));
-        DealId = DomainValidation.Id(dealId, nameof(dealId));
-        DomainValidation.Actor(actorType, actorUserId);
-        ValidateDelta(movementType, delta);
-
-        var requiresReservation = movementType is StockMovementType.Reserve or StockMovementType.Cancel
-            or StockMovementType.Expire or StockMovementType.Confirm;
-        if (requiresReservation && reservationId is null)
-        {
-            throw new ArgumentException("This movement requires a reservation identifier.", nameof(reservationId));
-        }
-
-        if (reservationId is { } linkedId)
-        {
-            if (!requiresReservation)
-            {
-                throw new ArgumentException("This movement cannot reference a reservation.", nameof(reservationId));
-            }
-
-            DomainValidation.Id(linkedId, nameof(reservationId));
-        }
-
+        Id = id;
+        DealId = dealId;
         ReservationId = reservationId;
         ActorUserId = actorUserId;
         ActorType = actorType;
         MovementType = movementType;
-        TotalDelta = delta.TotalDelta;
-        AvailableDelta = delta.AvailableDelta;
-        HeldDelta = delta.HeldDelta;
-        SoldDelta = delta.SoldDelta;
-        Reason = DomainValidation.Text(reason, nameof(reason));
-        CreatedAt = DomainValidation.Utc(now);
+        TotalDelta = totalDelta;
+        AvailableDelta = availableDelta;
+        HeldDelta = heldDelta;
+        SoldDelta = soldDelta;
+        Reason = reason;
+        CreatedAt = createdAt;
     }
 
     public Guid Id { get; }
@@ -71,8 +54,35 @@ public sealed class StockLedgerEntry
         StockMovementType movementType,
         InventoryDelta delta,
         string reason,
-        DateTimeOffset now) =>
-        new(id, dealId, reservationId, actorUserId, actorType, movementType, delta, reason, now);
+        DateTimeOffset now)
+    {
+        DomainValidation.Id(id, nameof(id));
+        DomainValidation.Id(dealId, nameof(dealId));
+        DomainValidation.Actor(actorType, actorUserId);
+        ValidateDelta(movementType, delta);
+
+        var requiresReservation = movementType is StockMovementType.Reserve or StockMovementType.Cancel
+            or StockMovementType.Expire or StockMovementType.Confirm;
+        if (requiresReservation && reservationId is null)
+        {
+            throw new ArgumentException("This movement requires a reservation identifier.", nameof(reservationId));
+        }
+
+        if (reservationId is { } linkedId)
+        {
+            if (!requiresReservation)
+            {
+                throw new ArgumentException("This movement cannot reference a reservation.", nameof(reservationId));
+            }
+
+            DomainValidation.Id(linkedId, nameof(reservationId));
+        }
+
+        return new StockLedgerEntry(
+            id, dealId, reservationId, actorUserId, actorType, movementType,
+            delta.TotalDelta, delta.AvailableDelta, delta.HeldDelta, delta.SoldDelta,
+            DomainValidation.Text(reason, nameof(reason)), DomainValidation.Utc(now));
+    }
 
     private static void ValidateDelta(StockMovementType movementType, InventoryDelta delta)
     {

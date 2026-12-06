@@ -4,14 +4,14 @@ namespace DealDrop.Domain.Inventory;
 
 public sealed class DealInventory
 {
-    private DealInventory(Guid dealId, int initialStock, DateTimeOffset now)
+    private DealInventory(Guid dealId, int totalStock, int availableStock, int heldStock, int soldStock, DateTimeOffset updatedAt)
     {
-        DealId = DomainValidation.Id(dealId, nameof(dealId));
-        ArgumentOutOfRangeException.ThrowIfNegative(initialStock);
-
-        TotalStock = initialStock;
-        AvailableStock = initialStock;
-        UpdatedAt = DomainValidation.Utc(now);
+        DealId = dealId;
+        TotalStock = totalStock;
+        AvailableStock = availableStock;
+        HeldStock = heldStock;
+        SoldStock = soldStock;
+        UpdatedAt = updatedAt;
     }
 
     public Guid DealId { get; }
@@ -22,8 +22,15 @@ public sealed class DealInventory
     public DateTimeOffset UpdatedAt { get; private set; }
 
     public static (DealInventory Inventory, InventoryDelta Delta) Initialize(
-        Guid dealId, int initialStock, DateTimeOffset now) =>
-        (new DealInventory(dealId, initialStock, now), new InventoryDelta(initialStock, initialStock, 0, 0));
+        Guid dealId, int initialStock, DateTimeOffset now)
+    {
+        DomainValidation.Id(dealId, nameof(dealId));
+        ArgumentOutOfRangeException.ThrowIfNegative(initialStock);
+
+        return (
+            new DealInventory(dealId, initialStock, initialStock, 0, 0, DomainValidation.Utc(now)),
+            new InventoryDelta(initialStock, initialStock, 0, 0));
+    }
 
     public InventoryDelta Reserve(int quantity, DateTimeOffset now)
     {

@@ -32,3 +32,5 @@ Before Day 1, confirm a Docker-capable development or verification environment f
 | Reviewer and load accounts | Confirm whether the Customer reviewer is included in the 50 seeded customers and how the load harness provisions 1,000 distinct customers. |
 
 Docker Desktop and the local Compose configuration are available for the infrastructure milestone. Review the documentation and render the Mermaid diagrams before submission. Run the acceptance checks once their corresponding features exist.
+
+The persistence milestone adds two PostgreSQL migration paths and isolated database tests. Authentication behavior, reviewer seeding, API business use cases, and transactional concurrency tests remain in their respective milestones.

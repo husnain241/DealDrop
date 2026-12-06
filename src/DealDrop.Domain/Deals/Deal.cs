@@ -21,14 +21,14 @@ public sealed class Deal
         DateTimeOffset endAt,
         int customerLimit,
         int holdDurationSeconds,
-        DateTimeOffset now)
+        DateTimeOffset createdAt)
     {
         Id = DomainValidation.Id(id, nameof(id));
         CreatedByUserId = DomainValidation.Id(createdByUserId, nameof(createdByUserId));
         SetDetails(title, description, imageUrl, originalPrice, dealPrice, currency,
             goLiveAt, endAt, customerLimit, holdDurationSeconds);
         Status = DealStatus.Draft;
-        CreatedAt = DomainValidation.Utc(now);
+        CreatedAt = DomainValidation.Utc(createdAt);
         UpdatedAt = CreatedAt;
     }
 
