@@ -15,7 +15,42 @@ DealDrop is a single-company flash-deal reservation platform. Staff schedule lim
 
 ## Development status
 
-The .NET 10 backend foundation includes an API, Worker, independent PaymentMock, three class libraries, and three xUnit test projects. The API and PaymentMock expose process-only health checks. The Angular foundation provides customer and staff layouts with placeholder routes and routing tests. Business features and Docker configuration are pending.
+The backend includes API, Worker and PaymentMock hosts alongside the domain model and its unit tests. Angular provides customer and staff layouts with placeholder routes. Docker Compose brings up the application hosts and their supporting services for local development. Business endpoints and database migrations are pending.
+
+## Run the development stack
+
+Start Docker Desktop with Linux containers enabled. From the repository root, copy `.env.example` to `.env` if needed, then set five distinct local passwords for the PostgreSQL bootstrap administrator and the runtime and migration accounts for each database. Create the Redis password file once. Git ignores both local files.
+
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+# Set the passwords in .env before proceeding.
+if (!(Test-Path .env.redis)) {
+    $bytes = New-Object byte[] 32
+    $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $random.GetBytes($bytes) } finally { $random.Dispose() }
+    $password = [BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant()
+    [IO.File]::WriteAllText((Join-Path $PWD '.env.redis'), $password)
+    Remove-Variable password
+}
+docker compose config --quiet
+docker compose --parallel 1 build
+docker compose up -d --wait
+docker compose ps
+```
+
+Open `http://localhost:8080` for Angular. Nginx serves SPA routes and forwards same-origin `/api/v1` requests to the API. The application health checks report process availability. PostgreSQL and Redis have their own service probes. Business endpoints will be added in later milestones.
+
+The six containers have a combined runtime memory limit of 1,440 MiB. The serial build command above limits build concurrency on smaller Docker Desktop VMs.
+
+Connect to PostgreSQL from the host on `127.0.0.1:5433` using the credentials for either `dealdrop_db` or `payment_mock_db`. Inside Compose, PostgreSQL listens on `postgres:5432`. The host bindings default to loopback and can be changed with `FRONTEND_PORT` and `POSTGRES_HOST_PORT` in `.env`. Nginx connects to the API over the web network. PostgreSQL, Redis, and PaymentMock stay on the backend network.
+
+Redis requires a password and has no published host port. Compose mounts `.env.redis` as a file secret for Redis, API, and Worker. Redis derives its ACL on tmpfs and denies administrative and dangerous commands. The API and Worker receive the secret path for future Redis client integration.
+
+The PostgreSQL bootstrap script provisions databases and login roles on first initialization of the data volume. Run schema migrations as the corresponding migration account. API, Worker, and PaymentMock receive runtime credentials. Migrations grant the runtime account only the object permissions each feature needs. Stock ledger access is limited to `SELECT` and `INSERT`.
+
+For a volume initialized with an earlier bootstrap, apply the new role grants and transfer existing application object ownership to the migration role as a database administrator before switching credentials. Changing `.env` alone does not update existing PostgreSQL roles. `docker compose down` preserves the PostgreSQL and Redis volumes.
+
+The development stack serves HTTP on loopback. Use HTTPS for deployments and for local secure-cookie testing once certificate configuration is agreed.
 
 ## Build the backend
 
