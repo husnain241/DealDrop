@@ -15,7 +15,7 @@ DealDrop is a single-company flash-deal reservation platform. Staff schedule lim
 
 ## Development status
 
-The backend includes API, Worker and PaymentMock hosts alongside the domain model and its unit tests. Angular provides customer and staff layouts with placeholder routes. Docker Compose brings up the application hosts and their supporting services for local development. Business endpoints and database migrations are pending.
+The backend includes API, Worker and PaymentMock hosts, a domain model, and PostgreSQL persistence with separate initial migrations. Angular provides customer and staff layouts with placeholder routes. Docker Compose brings up the application hosts and supporting services for local development. Business endpoints and authentication behavior are pending.
 
 ## Run the development stack
 
@@ -51,6 +51,44 @@ The PostgreSQL bootstrap script provisions databases and login roles on first in
 For a volume initialized with an earlier bootstrap, apply the new role grants and transfer existing application object ownership to the migration role as a database administrator before switching credentials. Changing `.env` alone does not update existing PostgreSQL roles. `docker compose down` preserves the PostgreSQL and Redis volumes.
 
 The development stack serves HTTP on loopback. Use HTTPS for deployments and for local secure-cookie testing once certificate configuration is agreed.
+
+## Work with database migrations
+
+The persistence projects use EF Core, EF Core Design, and the local `dotnet-ef` tool at 10.0.15, with Npgsql EF Core provider 10.0.4 targeting PostgreSQL 17. Infrastructure uses ASP.NET Core Identity EF Core 10.0.15. From the repository root, restore the tool and start the backing services.
+
+```powershell
+dotnet tool restore
+docker compose up -d --wait postgres redis
+New-Item -ItemType Directory -Path .tmp -Force | Out-Null
+```
+
+Set migration credentials in the current PowerShell session. Use the database's runtime **username** as the grant recipient, its separate migration username and password for the connection, and the host port from `.env` (5433 by default). The .NET hosts and tools read process environment variables. Compose reads `.env` when it launches containers.
+
+```powershell
+$env:Postgres__Host = '127.0.0.1'
+$env:Postgres__Port = '5433'
+$env:Postgres__Database = 'dealdrop_db'
+$env:Postgres__Username = Read-Host 'DealDrop runtime username'
+$env:Postgres__MigrationUsername = Read-Host 'DealDrop migration username'
+$env:Postgres__MigrationPassword = [Net.NetworkCredential]::new(
+    '', (Read-Host 'DealDrop migration password' -AsSecureString)).Password
+
+dotnet ef migrations script --project src/DealDrop.Infrastructure --startup-project src/DealDrop.Infrastructure --context DealDropDbContext --output .tmp/dealdrop-schema.sql
+# Inspect the script and confirm the target database before applying.
+dotnet ef database update --project src/DealDrop.Infrastructure --startup-project src/DealDrop.Infrastructure --context DealDropDbContext
+Remove-Item Env:Postgres__MigrationPassword
+```
+
+For `payment_mock_db`, set the PaymentMock runtime username and migration credentials. Use `src/DealDrop.PaymentMock` as both project arguments and `PaymentMockDbContext` as the context. Keep the two migration histories separate. For a new migration, use the same project and context arguments with `dotnet ef migrations add <Name> --output-dir Persistence/Migrations`. Include explicit runtime grants for new objects in the migration and inspect the generated SQL before applying it. The hosts use scoped runtime contexts and schema changes run through the CLI.
+
+For a locally launched API, Worker or PaymentMock, set the same host, port and database variables. Set `Postgres__Username` and `Postgres__Password` to that service's runtime credentials, using the secure prompt above for the password. Keep these variables in the process environment and close the session or clear the password when finished.
+
+Run the database test projects sequentially on Docker Desktop. They use Testcontainers.PostgreSql 4.17.0 to provision isolated PostgreSQL 17 containers with separate test credentials.
+
+```powershell
+dotnet test tests/DealDrop.IntegrationTests
+dotnet test tests/DealDrop.PaymentMock.Tests
+```
 
 ## Build the backend
 

@@ -73,6 +73,8 @@ The local Compose stack defines `frontend`, `api`, `worker`, `payment-mock`, `po
 
 Redis requires authentication on the backend network. A file secret supplies the password, and the Redis ACL is generated on tmpfs. The API and Worker have the secret file available for future use.
 
+Infrastructure owns the scoped `DealDropDbContext` used by the API and Worker. It maps Domain entities and the Identity, session, and idempotency persistence models. PaymentMock owns an independent scoped `PaymentMockDbContext` for charges. Both contexts use PostgreSQL 17 with their own migration histories and least-privilege runtime accounts. Apply schema changes explicitly with the corresponding migration login. See the [migration instructions](../README.md#work-with-database-migrations).
+
 ## Target repository layout
 
 ```text
