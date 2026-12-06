@@ -1,9 +1,12 @@
+using DealDrop.PaymentMock.Persistence;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddHealthChecks();
 builder.Services.AddOpenApi();
+builder.Services.AddDbContext<PaymentMockDbContext>(options =>
+    PaymentMockPostgres.Configure(options, builder.Configuration));
 
 var app = builder.Build();
 
