@@ -1,6 +1,8 @@
+using DealDrop.Infrastructure.Persistence;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDealDropPersistence(builder.Configuration);
 
 builder.Services.AddControllers();
 builder.Services.AddHealthChecks();

@@ -13,7 +13,7 @@ public sealed class PaymentAttempt
         string? cardLastFour,
         string mockScenario,
         DateTimeOffset createdAt,
-        DateTimeOffset nextReconciliationAt)
+        DateTimeOffset? nextReconciliationAt)
     {
         Id = id;
         ReservationId = reservationId;
