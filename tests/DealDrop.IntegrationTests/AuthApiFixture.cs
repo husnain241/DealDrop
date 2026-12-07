@@ -61,9 +61,14 @@ internal sealed class TestBrowser(HttpClient client) : IDisposable
         string path,
         object? body = null,
         bool useCsrf = true,
-        string? csrfOverride = null)
+        string? csrfOverride = null,
+        string? idempotencyKey = null)
     {
         using var request = new HttpRequestMessage(method, path);
+        if (idempotencyKey is not null)
+        {
+            request.Headers.TryAddWithoutValidation("Idempotency-Key", idempotencyKey);
+        }
         if (body is not null)
         {
             request.Content = JsonContent.Create(body);
