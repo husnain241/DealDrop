@@ -45,6 +45,7 @@ internal sealed record DemoAccount(string FullName, string Email, string Passwor
 
 public sealed class DemoAccountSeeder
 {
+    internal const string ManagerEmail = "manager@dealdrop.test";
     private readonly PostgresAccountStore _accounts;
 
     internal DemoAccountSeeder(PostgresAccountStore accounts) => _accounts = accounts;
@@ -55,7 +56,7 @@ public sealed class DemoAccountSeeder
         var accounts = new List<DemoAccount>
         {
             new("Reviewer Admin", "admin@dealdrop.test", AccountValidation.RequirePassword(admin, true), BusinessRoles.Admin),
-            new("Reviewer Deal Manager", "manager@dealdrop.test", AccountValidation.RequirePassword(manager, true), BusinessRoles.DealManager),
+            new("Reviewer Deal Manager", ManagerEmail, AccountValidation.RequirePassword(manager, true), BusinessRoles.DealManager),
             new("Reviewer Customer", "reviewer@dealdrop.test", AccountValidation.RequirePassword(reviewer, true), BusinessRoles.Customer)
         };
         var customerPassword = AccountValidation.RequirePassword(customers, true);

@@ -2,7 +2,7 @@
 
 Deliver Must requirements first. Evaluate Should and Could work only after recording mandatory acceptance results. The milestones below are planned work.
 
-Before Day 1, confirm a Docker-capable development or verification environment for PostgreSQL Testcontainers. Resolve session and initial deal authorization choices before building those flows. Resolve the stock-adjustment policy before enabling the endpoint and the payment timing and replay contract before implementing checkout. Prepare the load-account provisioning strategy before the final acceptance run.
+Before Day 1, confirm a Docker-capable development or verification environment for PostgreSQL Testcontainers. Resolve the payment timing and replay contract before implementing checkout. Prepare the load-account provisioning strategy before the final acceptance run.
 
 | Day | Ordered milestones | Acceptance |
 | --- | --- | --- |
@@ -18,19 +18,19 @@ Before Day 1, confirm a Docker-capable development or verification environment f
 | Frontend toolchain | Angular and Angular Material 21 are selected. Node.js 24 LTS is recommended. The frontend lockfile records the resolved dependencies. |
 | Configured currency | Open. Sample API payloads use USD for illustration. |
 | Local HTTPS certificate setup | Open. Secure cookie and same-origin flows require a working HTTPS setup. |
-| Admin stock-adjustment boundaries | Open. Clarify allowed roles, states and adjustment limits, including Deal Manager permissions. |
+| Admin stock-adjustment boundaries | Task 5.10 allows Admin-only signed changes to total and available stock on Draft and unended published deals. |
 | Manual deal ending | Open. The specified transitions describe scheduled ending. |
 | Detailed session implementation | Task 5.9 uses opaque revocable cookies with an eight-hour absolute default. Bootstrap a fresh CSRF token before registration or login and after login or logout. |
 | Reconciliation backoff and alert thresholds | Open. Five seconds is the proposed outbound API timeout. |
 | Optional waitlist inventory design | Deferred. Exclusive offers need a stock-allocation decision before implementation. |
-| Post-activation edits | Clarify the protected fields, which changes Admin can make and how direct Scheduled-to-SoldOut activation affects editing. |
+| Post-activation edits | Task 5.10 preserves Draft-only edits for both staff roles. Stock adjustments have their own rules. |
 | Payment replay and timing | Confirm safe provider resubmission parameters, pending replay responses, randomized scenario precedence and how a claim validated before expiry but committed after it is handled. |
 | Timeout simulation | Confirm the eventual outcome of the timeout test card and the charge status visible to lookup during the 15-second response delay. |
 | Idempotency lifecycle | Confirm key limits, retention, replay handling while work is in flight, and which rejected requests retain their result. |
-| API access and reporting | Confirm anonymous browsing, Admin creation, and the scope of mandatory Admin analytics versus Should analytics and date filtering. |
-| Deal editing and visibility | Confirm which Scheduled edits are allowed, who can schedule, and whether sold-out or ended deals are visible through customer detail routes. |
+| API access and reporting | Task 5.10 permits anonymous browsing and Admin creation. Advanced analytics and date filtering remain deferred. |
+| Deal editing and visibility | Task 5.10 limits editing and scheduling to Draft. Public lists show upcoming and live deals, and current sold-out deals remain visible by detail until the end deadline. |
 | Reviewer and load accounts | Task 5.9 seeds 53 accounts on a fresh development database. This includes three reviewer accounts and 50 additional Customers. Provisioning 1,000 distinct load accounts remains open. |
 
 Docker Desktop and the local Compose configuration are available for the infrastructure milestone. Review the documentation and render the Mermaid diagrams before submission. Run the acceptance checks once their corresponding features exist.
 
-The persistence milestone adds two PostgreSQL migration paths and isolated database tests. Authentication behavior, reviewer seeding, API business use cases, and transactional concurrency tests remain in their respective milestones.
+Task 5.10 adds deal endpoints, a shared PostgreSQL-backed lifecycle processor, administrative stock transactions, and idempotent development deal seeding. Reservation expiry, payment reconciliation, and Angular deal pages remain in their respective milestones.

@@ -16,14 +16,14 @@ The main API uses `/api/v1`. PaymentMock exposes its own internal routes. Resour
 | POST /users/staff | Admin, create staff account |
 | PATCH /users/{id}/role | Admin, change role and revoke affected sessions |
 | PATCH /users/{id}/status | Admin, change active status and revoke sessions on deactivation |
-| GET /deals | Customer-facing list of upcoming and live deals; anonymous access open |
-| GET /deals/{id} | Customer-facing deal detail; anonymous access and visibility outside the browse window open |
+| GET /deals | Public, list upcoming and live deals |
+| GET /deals/{id} | Public, read upcoming, live or currently sold-out deal |
 | GET /staff/deals | Admin all, Deal Manager own |
 | GET /staff/deals/{id} | Admin all, Deal Manager own |
-| POST /staff/deals | Deal Manager creates a deal; Admin creation policy open |
-| PUT /staff/deals/{id} | Staff with deal access and permitted state. Deal Managers cannot edit after activation into Live. See the [open decisions](implementation-plan.md#open-decisions) for direct activation into SoldOut and Admin edit boundaries. |
+| POST /staff/deals | Admin or Deal Manager creates a Draft and its initial stock |
+| PUT /staff/deals/{id} | Admin all and Deal Manager own, edit Draft details |
 | POST /staff/deals/{id}/schedule | Staff with deal access and valid Draft transition |
-| POST /staff/deals/{id}/stock-adjustments | Administrative adjustment; exact role, state and quantity boundaries open |
+| POST /staff/deals/{id}/stock-adjustments | Admin only, adjust total and available stock on a Draft or unended published deal |
 | POST /deals/{id}/reservations | Customer, reserve units with idempotency key |
 | GET /reservations/me | Customer, list own reservations |
 | GET /reservations/{id} | Customer, read owned reservation |
@@ -116,6 +116,20 @@ Examples are illustrative, including currency. The server derives identity from 
 | 503 | `SERVICE_UNAVAILABLE` |
 
 Use Problem Details with a machine-readable `code` and `traceId`. Keep internal exceptions and sensitive details private.
+
+## Deal management
+
+Create returns `201 Created` with a `Location` for the staff detail resource. Parsed timestamps are normalized to UTC. Create and edit use the same fields, with `totalStock` required only on create. Submit timestamps with an explicit UTC or numeric offset.
+
+```json
+{"title":"Travel mug","description":"Insulated stainless steel","imageUrl":"https://example.test/mug.png","originalPrice":40.00,"dealPrice":25.00,"currency":"USD","totalStock":50,"goLiveAt":"2026-12-10T10:00:00Z","endAt":"2026-12-10T14:00:00Z","customerLimit":2,"holdDurationSeconds":300}
+```
+
+Send an empty POST for scheduling. For a stock adjustment, send `{"quantityDelta":-5,"reason":"Five units removed after a count"}`. A successful edit, schedule or adjustment returns the updated staff DTO. The public deal DTO has the display and commercial fields, `id`, `status`, and `availableStock`. The staff DTO adds `createdByUserId`, `createdAt`, `updatedAt`, and `inventory` alongside the nested `deal`. The inventory endpoint returns the four stock balances and `updatedAt`. Ledger entries contain movement and actor metadata, the four deltas, reason and creation time.
+
+Lists and ledger accept `page` and `pageSize`, defaulting to 1 and 20, with a maximum page size of 100. Responses contain `items`, `page`, `pageSize`, and `totalCount`. Deals sort by go-live time and ID. The ledger sorts by creation time and ID. Public reads hide Draft and Ended deals and use database time when calculating effective status. Sold-out details remain visible until the end deadline.
+
+Staff mutations require the current CSRF token. Missing sessions return `401`, forbidden roles return `403`, and a Deal Manager receives `404` for a deal they do not own. Invalid state transitions and conflicting stock balances return `409` with `INVALID_STATE_TRANSITION`, `INSUFFICIENT_STOCK`, or `STOCK_LIMIT_EXCEEDED`. Invalid fields, unrecognized request members and failed CSRF checks return `400`.
 
 ## Idempotency
 

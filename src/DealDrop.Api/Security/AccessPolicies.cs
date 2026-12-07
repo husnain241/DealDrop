@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using DealDrop.Application.Accounts;
 using DealDrop.Application.Authorization;
+using DealDrop.Application.Deals;
 using DealDrop.Domain.Reservations;
 using Microsoft.AspNetCore.Authorization;
 
@@ -43,9 +44,8 @@ internal sealed class ResourceAccessHandler : AuthorizationHandler<ResourceAcces
             return Task.CompletedTask;
         }
 
-        bool CanAccessDeal(Guid ownerId) => ownerId != Guid.Empty &&
-            (context.User.IsInRole(BusinessRoles.Admin) ||
-                (context.User.IsInRole(BusinessRoles.DealManager) && ownerId == userId));
+        bool CanAccessDeal(Guid ownerId) =>
+            DealActor.CanManage(userId, context.User.FindFirstValue(ClaimTypes.Role), ownerId);
 
         var allowed = (requirement.Policy, context.Resource) switch
         {

@@ -144,6 +144,19 @@ public sealed class DealTests
         Assert.Equal(DealStatus.Live, deal.Status);
     }
 
+    [Fact]
+    public void StatusAtProjectsExactBoundariesWithoutPersistingAChange()
+    {
+        var deal = CreateScheduledDeal();
+
+        Assert.Equal(DealStatus.Scheduled, deal.StatusAt(1, GoLiveAt.AddTicks(-1)));
+        Assert.Equal(DealStatus.Live, deal.StatusAt(1, GoLiveAt));
+        Assert.Equal(DealStatus.SoldOut, deal.StatusAt(0, GoLiveAt));
+        Assert.Equal(DealStatus.Ended, deal.StatusAt(1, EndAt));
+        Assert.Equal(DealStatus.Scheduled, deal.Status);
+        Assert.Equal(Now, deal.UpdatedAt);
+    }
+
     [Theory]
     [InlineData(DealStatus.Scheduled)]
     [InlineData(DealStatus.Live)]

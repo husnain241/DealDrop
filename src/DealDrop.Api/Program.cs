@@ -1,6 +1,7 @@
 using System.Net;
 using DealDrop.Api.Security;
 using DealDrop.Infrastructure.Accounts;
+using DealDrop.Infrastructure.Deals;
 using DealDrop.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -13,6 +14,7 @@ var seedDemoAccounts = args.Contains("--seed-demo-accounts", StringComparer.Ordi
 var builder = WebApplication.CreateBuilder(args.Where(arg => arg != "--seed-demo-accounts").ToArray());
 builder.Services.AddDealDropPersistence(builder.Configuration);
 builder.Services.AddDealDropAccounts(builder.Configuration);
+builder.Services.AddDealManagement();
 
 var protection = builder.Services.AddDataProtection().SetApplicationName("DealDrop");
 if (builder.Configuration["DataProtection:KeyPath"] is { Length: > 0 } keyPath)
@@ -71,6 +73,9 @@ if (seedDemoAccounts)
     var count = await seeder.SeedAsync(config["AdminPassword"], config["ManagerPassword"], config["ReviewerPassword"],
         config["TestCustomerPassword"], app.Lifetime.ApplicationStopping);
     app.Logger.LogInformation("Created {AccountCount} demo accounts", count);
+    var deals = scope.ServiceProvider.GetRequiredService<DemoDealSeeder>();
+    var dealCount = await deals.SeedAsync(app.Lifetime.ApplicationStopping);
+    app.Logger.LogInformation("Created {DealCount} demo deals", dealCount);
     return;
 }
 

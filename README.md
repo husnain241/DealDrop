@@ -155,7 +155,7 @@ The same-origin HTTPS proxy supports Secure, HttpOnly, SameSite session cookies 
 - [Four-day implementation plan](docs/implementation-plan.md)
 - [Contributor instructions](AGENTS.md) and [AI usage log](AI_USAGE.md)
 
-## Provision demo accounts
+## Provision demo accounts and deals
 
 Apply the DealDrop migrations and configure the API's runtime database credentials first. Run the following from the repository root in PowerShell. Enter four development-only passphrases of 15 to 128 characters. Use a distinct passphrase for each reviewer role and one shared passphrase for the 50 load-test customers.
 
@@ -175,3 +175,5 @@ try {
 ```
 
 On a fresh database, the command creates `admin@dealdrop.test`, `manager@dealdrop.test`, `reviewer@dealdrop.test`, and `customer01@dealdrop.test` through `customer50@dealdrop.test`. Run it before opening the demo to reviewers. Repeat runs preserve existing credentials and fail if a seed email has a different role. Share reviewer passwords through a private channel. Use `https://localhost:8080/login` to sign in. Public registration at `/register` creates a Customer account and then returns to login. See the [API authentication flow](docs/api-design.md#browser-authentication).
+
+The same command creates three deals owned by the reviewer Deal Manager. They start in Scheduled, Live, and SoldOut states with matching initial inventory and ledger entries. A repeat run preserves existing deal state, dates, and balances. The Worker continues to advance their lifecycle on the normal schedule.
