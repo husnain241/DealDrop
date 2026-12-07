@@ -78,4 +78,8 @@ Use PostgreSQL Read Committed and `SELECT FOR UPDATE`. All inventory writers loc
 
 Cancellation and expiration take the deal and reservation locks and recheck state before releasing stock. If a payment claim has committed, both leave the protected stock held. Expiration processes only Held reservations at or after their deadline.
 
+Reserve uses the database time at the decision point within the deal lock and records the configured hold duration from that time, even if an eligible hold outlasts the deal. Within the published window an exhausted deal returns `INSUFFICIENT_STOCK`. Outside the window it returns `DEAL_NOT_LIVE`. Customers see only their own reservations. Admin reads all, and Deal Managers read reservations for their own deals. Reserve and cancellation also recheck the current customer session after acquiring the business locks.
+
+The Worker discovers a bounded set of Held reservations by the expiry index. It locks and rechecks one deal and reservation per transaction, skipping busy rows for a later poll. An expired Held reservation gets one release, state change, ledger entry and system history entry. It can reopen a SoldOut deal only before the deal ends. Cancellation after the hold deadline leaves the release to this job.
+
 PaymentMock persists the chosen scenario, outcome and any completion deadline before responding. It must survive cancellation and restart without selecting a new outcome. Safe scenario parameters must support recovery of an unsubmitted charge without storing the original card number. The secure replay representation and internal provider contract need confirmation.
