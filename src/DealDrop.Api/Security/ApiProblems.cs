@@ -1,5 +1,6 @@
 using DealDrop.Application.Accounts;
 using DealDrop.Application.Deals;
+using DealDrop.Application.Reservations;
 using Microsoft.AspNetCore.Mvc;
 using Npgsql;
 
@@ -40,6 +41,10 @@ internal static class ApiProblems
             await WriteAsync(context, 413, "REQUEST_TOO_LARGE", "The request body is too large");
         }
         catch (DealException exception) when (!context.Response.HasStarted)
+        {
+            await WriteAsync(context, exception.Status, exception.Code, exception.Message);
+        }
+        catch (ReservationException exception) when (!context.Response.HasStarted)
         {
             await WriteAsync(context, exception.Status, exception.Code, exception.Message);
         }

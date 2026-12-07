@@ -4,6 +4,7 @@ using DealDrop.Domain.Common;
 using DealDrop.Domain.Deals;
 using DealDrop.Domain.Inventory;
 using DealDrop.Infrastructure.Accounts;
+using DealDrop.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -40,7 +41,7 @@ internal sealed partial class PostgresDealStore
     ];
 
     internal Task<int> SeedDemoAsync(CancellationToken cancellationToken) =>
-        InTransactionAsync(async () =>
+        database.InTransactionAsync(logger, async () =>
         {
             // Serialize only this explicit seed operation. Normal deal writes use their per-deal row lock.
             await database.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({44524}, {510})", cancellationToken);
@@ -63,7 +64,7 @@ internal sealed partial class PostgresDealStore
                 throw new InvalidOperationException("Provision the active reviewer Deal Manager before seeding deals.");
             }
 
-            var now = await DatabaseTimeAsync(cancellationToken);
+            var now = await database.DatabaseTimeAsync(cancellationToken);
             foreach (var entry in DemoDeals.Where(entry => !existing.Contains(entry.Id)))
             {
                 var start = entry.Upcoming ? now.AddHours(2) : now.AddMinutes(-30);
