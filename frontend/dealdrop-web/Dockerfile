@@ -14,4 +14,4 @@ RUN npm run build
 FROM nginx:stable-alpine
 COPY frontend/dealdrop-web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist/dealdrop-web/browser/ /usr/share/nginx/html/
-EXPOSE 8080
+EXPOSE 8443

@@ -13,11 +13,26 @@ services:
       context: .
       dockerfile: frontend/dealdrop-web/Dockerfile
     ports:
-      - "127.0.0.1:${FRONTEND_PORT:-8080}:8080"
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:8443"
+    volumes:
+      - type: bind
+        source: ./.tmp/dealdrop-https/localhost.pem
+        target: /etc/nginx/tls/localhost.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./.tmp/dealdrop-https/localhost.key
+        target: /etc/nginx/tls/localhost.key
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on:
       api:
         condition: service_healthy
-    networks: [web]
+    networks:
+      web:
+        ipv4_address: ${FRONTEND_PROXY_IP:-10.210.52.2}
     mem_limit: 96m
     healthcheck:
       test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/health"]
@@ -32,10 +47,14 @@ services:
     environment:
       <<: *dealdrop-database
       ASPNETCORE_HTTP_PORTS: "8080"
+      ReverseProxy__KnownProxy: ${FRONTEND_PROXY_IP:-10.210.52.2}
+      DataProtection__KeyPath: /var/lib/dealdrop/data-protection
       Redis__Endpoint: redis:6379
       Redis__PasswordFile: /run/secrets/redis_password
       PaymentMock__BaseUrl: http://payment-mock:8080
     secrets: [redis_password]
+    volumes:
+      - api-protection-keys:/var/lib/dealdrop/data-protection
     depends_on:
       postgres:
         condition: service_healthy
@@ -142,6 +161,11 @@ services:
 
 networks:
   web:
+    ipam:
+      config:
+        - subnet: ${FRONTEND_WEB_SUBNET:-10.210.52.0/28}
+          # Dynamic addresses must stay clear of Nginx's trusted static address.
+          ip_range: ${FRONTEND_WEB_DYNAMIC_RANGE:-10.210.52.8/29}
   backend:
 
 secrets:
@@ -149,5 +173,6 @@ secrets:
     file: ./.env.redis
 
 volumes:
+  api-protection-keys:
   postgres-data:
   redis-data:

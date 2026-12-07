@@ -1,8 +1,10 @@
 {
   "/api/v1": {
-    "target": "http://localhost:5080"
+    "target": "https://localhost:7080",
+    "secure": true
   },
   "/api/v1/**": {
-    "target": "http://localhost:5080"
+    "target": "https://localhost:7080",
+    "secure": true
   }
 }
