@@ -137,6 +137,14 @@ Require `Idempotency-Key` on Reserve and Pay. Scope keys by authenticated user a
 
 Authenticate and enforce resource access before returning stored data. Resolve an existing authorized replay before checking mutable eligibility such as stock, hold expiry or reservation status. A payment made with a different key cannot bypass the reservation's existing pending or approved attempt. A transport failure after the payment claim commits leaves the attempt pending and returns `202` when the API can respond.
 
+## Reservation management
+
+Reserve accepts exactly one `Idempotency-Key` with 1 to 128 characters from `A–Z`, `a–z`, `0–9`, `.`, `-`, `_` and `:`. Keys are case-sensitive and scoped to the authenticated customer and operation. Successful creation and replay return `201`, the original receipt shown above, and a `Location` header for the reservation. A replay still returns the original receipt after cancellation or expiry. Fetch the reservation to see its current state. Rejected attempt transactions roll back their new key claims, so the client can retry without a stored rejection.
+
+Customer detail and staff detail return the reservation ID, deal ID, customer ID, quantity, status, unit price, currency, creation time, hold deadline, last update, and terminal timestamps where applicable. The customer and staff lists accept `page` and `pageSize` and order newest first. Customer history starts with `Held` and a null previous status, includes actor and reason, and accepts the same paging parameters. Lists and history default to page 1 and size 20 and accept sizes up to 100.
+
+An empty cancellation POST returns `200` with the cancelled reservation. Repeat cancellation and attempts to cancel pending or confirmed reservations return `409 INVALID_STATE_TRANSITION`. An expired hold returns `409 HOLD_EXPIRED` and stays allocated until the Worker releases it. Customer and staff access follows the role and ownership rules above. A resource outside the caller’s ownership or a Draft deal submitted for reservation returns `404`. Both customer mutations require CSRF protection.
+
 The client can use GET payment endpoints for the latest state after a `202`. Confirm whether subsequent POST replays should return the original `202` or the latest definitive result. Key limits, retention and exact replay semantics for in-flight claims remain open. PaymentMock uses an independent unique provider key and rejects reuse with materially different parameters.
 
 The supplied endpoint list covers inventory, ledger and reconciliation. The contract for mandatory Admin analytics access remains open alongside the scope of optional staff analytics and date filtering.

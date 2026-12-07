@@ -1,4 +1,3 @@
-using System.Data;
 using DealDrop.Application.Accounts;
 using DealDrop.Application.Deals;
 using DealDrop.Domain.Deals;
@@ -6,7 +5,6 @@ using DealDrop.Domain.Inventory;
 using DealDrop.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Npgsql;
 
 namespace DealDrop.Infrastructure.Deals;
 
@@ -14,12 +12,11 @@ internal sealed partial class PostgresDealStore(DealDropDbContext database, ILog
     : IDealStore, IDealLifecycleProcessor
 {
     private const int LifecycleBatchSize = 100;
-    private const int MaxAttempts = 3;
 
     public async Task<DealPage<DealSnapshot>> ListAsync(DealPaging paging, DealActor? actor,
         CancellationToken cancellationToken)
     {
-        var now = await DatabaseTimeAsync(cancellationToken);
+        var now = await database.DatabaseTimeAsync(cancellationToken);
         var deals = VisibleDeals(actor, now);
         var query = from deal in deals
                     join inventory in database.DealInventories.AsNoTracking() on deal.Id equals inventory.DealId
@@ -36,7 +33,7 @@ internal sealed partial class PostgresDealStore(DealDropDbContext database, ILog
 
     public async Task<DealSnapshot> GetAsync(Guid id, DealActor? actor, CancellationToken cancellationToken)
     {
-        var now = await DatabaseTimeAsync(cancellationToken);
+        var now = await database.DatabaseTimeAsync(cancellationToken);
         var row = await (from deal in VisibleDeals(actor, now)
                          join inventory in database.DealInventories.AsNoTracking() on deal.Id equals inventory.DealId
                          where deal.Id == id
@@ -66,11 +63,16 @@ internal sealed partial class PostgresDealStore(DealDropDbContext database, ILog
         Func<DateTimeOffset, (Deal Deal, DealInventory Inventory, StockLedgerEntry Entry)> create,
         CancellationToken cancellationToken)
     {
-        var result = await InTransactionAsync(async () =>
+        var result = await database.InTransactionAsync(logger, async () =>
         {
-            await LockActorAsync(actor, cancellationToken);
-            var now = await DatabaseTimeAsync(cancellationToken);
-            var role = await RequireCurrentActorAsync(actor, now, cancellationToken);
+            await database.LockSessionAsync(actor.UserId, actor.SessionId, cancellationToken);
+            var now = await database.DatabaseTimeAsync(cancellationToken);
+            var (valid, role) = await database.ReadLockedSessionAsync(actor.UserId, actor.SessionId, now, cancellationToken);
+            if (!valid)
+            {
+                throw new DealException(401, "UNAUTHENTICATED", "The session is no longer valid.");
+            }
+
             RequireStaff(role);
             var (deal, inventory, entry) = create(now);
             AddDeal(deal, inventory, entry);
@@ -83,12 +85,17 @@ internal sealed partial class PostgresDealStore(DealDropDbContext database, ILog
     public async Task<DealSnapshot> ChangeAsync(Guid id, DealActor actor, bool adminOnly,
         Func<DealSnapshot, StockLedgerEntry?> change, CancellationToken cancellationToken)
     {
-        var result = await InTransactionAsync(async () =>
+        var result = await database.InTransactionAsync(logger, async () =>
         {
-            var deal = await LockDealAsync(id, skipLocked: false, cancellationToken) ?? throw DealException.Missing();
-            await LockActorAsync(actor, cancellationToken);
-            var now = await DatabaseTimeAsync(cancellationToken);
-            var role = await RequireCurrentActorAsync(actor, now, cancellationToken);
+            var deal = await database.LockDealAsync(id, skipLocked: false, cancellationToken) ?? throw DealException.Missing();
+            await database.LockSessionAsync(actor.UserId, actor.SessionId, cancellationToken);
+            var now = await database.DatabaseTimeAsync(cancellationToken);
+            var (valid, role) = await database.ReadLockedSessionAsync(actor.UserId, actor.SessionId, now, cancellationToken);
+            if (!valid)
+            {
+                throw new DealException(401, "UNAUTHENTICATED", "The session is no longer valid.");
+            }
+
             RequireStaff(role);
             if (adminOnly && role != BusinessRoles.Admin)
             {
@@ -100,7 +107,7 @@ internal sealed partial class PostgresDealStore(DealDropDbContext database, ILog
                 throw DealException.Missing();
             }
 
-            var inventory = await ReadInventoryAsync(id, cancellationToken);
+            var inventory = await database.ReadInventoryAsync(id, cancellationToken);
             var snapshot = new DealSnapshot(deal, inventory, now);
             if (change(snapshot) is { } entry)
             {
@@ -116,7 +123,7 @@ internal sealed partial class PostgresDealStore(DealDropDbContext database, ILog
 
     public async Task<int> ProcessDueAsync(CancellationToken cancellationToken)
     {
-        var cutoff = await DatabaseTimeAsync(cancellationToken);
+        var cutoff = await database.DatabaseTimeAsync(cancellationToken);
         var candidates = await (from deal in database.Deals.AsNoTracking()
                                 join inventory in database.DealInventories.AsNoTracking()
                                     on deal.Id equals inventory.DealId
@@ -131,16 +138,16 @@ internal sealed partial class PostgresDealStore(DealDropDbContext database, ILog
         var changed = 0;
         foreach (var id in candidates)
         {
-            var status = await InTransactionAsync<DealStatus?>(async () =>
+            var status = await database.InTransactionAsync<DealStatus?>(logger, async () =>
             {
-                var deal = await LockDealAsync(id, skipLocked: true, cancellationToken);
+                var deal = await database.LockDealAsync(id, skipLocked: true, cancellationToken);
                 if (deal is null)
                 {
                     return null;
                 }
 
-                var inventory = await ReadInventoryAsync(id, cancellationToken);
-                var now = await DatabaseTimeAsync(cancellationToken);
+                var inventory = await database.ReadInventoryAsync(id, cancellationToken);
+                var now = await database.DatabaseTimeAsync(cancellationToken);
                 return deal.RefreshStatus(inventory.AvailableStock, now) ? deal.Status : null;
             }, cancellationToken);
 
@@ -167,82 +174,12 @@ internal sealed partial class PostgresDealStore(DealDropDbContext database, ILog
         return actor.Role == BusinessRoles.Admin ? query : query.Where(deal => deal.CreatedByUserId == actor.UserId);
     }
 
-    private Task<Deal?> LockDealAsync(Guid id, bool skipLocked, CancellationToken cancellationToken) =>
-        (skipLocked
-            ? database.Deals.FromSql($"SELECT * FROM public.deals WHERE id = {id} FOR UPDATE SKIP LOCKED")
-            : database.Deals.FromSql($"SELECT * FROM public.deals WHERE id = {id} FOR UPDATE"))
-        .SingleOrDefaultAsync(cancellationToken);
-
-    private Task<DealInventory> ReadInventoryAsync(Guid id, CancellationToken cancellationToken) =>
-        database.DealInventories.SingleAsync(inventory => inventory.DealId == id, cancellationToken);
-
-    private Task<DateTimeOffset> DatabaseTimeAsync(CancellationToken cancellationToken) =>
-        database.Database.SqlQuery<DateTimeOffset>($"SELECT clock_timestamp() AS \"Value\"").SingleAsync(cancellationToken);
-
-    private async Task LockActorAsync(DealActor actor, CancellationToken cancellationToken)
-    {
-        // Account changes lock the user before touching sessions. Deal writers keep that order after the deal lock.
-        await database.Database.SqlQuery<Guid>(
-            $"SELECT id AS \"Value\" FROM public.users WHERE id = {actor.UserId} FOR SHARE")
-            .SingleOrDefaultAsync(cancellationToken);
-        await database.Database.SqlQuery<Guid>(
-            $"SELECT id AS \"Value\" FROM public.sessions WHERE id = {actor.SessionId} AND user_id = {actor.UserId} FOR SHARE")
-            .SingleOrDefaultAsync(cancellationToken);
-    }
-
-    private async Task<string?> RequireCurrentActorAsync(DealActor actor, DateTimeOffset now, CancellationToken cancellationToken)
-    {
-        var valid = await (from session in database.Sessions
-                           join user in database.Users on session.UserId equals user.Id
-                           where session.Id == actor.SessionId && user.Id == actor.UserId && user.IsActive &&
-                                 session.RevokedAt == null && session.ExpiresAt > now
-                           select session.Id).AnyAsync(cancellationToken);
-        if (!valid)
-        {
-            throw new DealException(401, "UNAUTHENTICATED", "The session is no longer valid.");
-        }
-
-        return await (from membership in database.UserRoles
-                      join role in database.Roles on membership.RoleId equals role.Id
-                      where membership.UserId == actor.UserId
-                      select role.Name).SingleOrDefaultAsync(cancellationToken);
-    }
-
     private void AddDeal(Deal deal, DealInventory inventory, StockLedgerEntry entry)
     {
         database.Deals.Add(deal);
         database.DealInventories.Add(inventory);
         database.StockLedgerEntries.Add(entry);
     }
-
-    private async Task<T> InTransactionAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken)
-    {
-        for (var attempt = 1; ; attempt++)
-        {
-            try
-            {
-                await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted,
-                    cancellationToken);
-                var result = await action();
-                await database.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-                return result;
-            }
-            catch (Exception exception) when (attempt < MaxAttempts && IsRolledBackConcurrencyFailure(exception))
-            {
-                logger.LogWarning("Retrying rolled back deal transaction after concurrency failure, attempt {Attempt}", attempt);
-                await Task.Delay(TimeSpan.FromMilliseconds(20 * attempt), cancellationToken);
-            }
-            finally
-            {
-                database.ChangeTracker.Clear();
-            }
-        }
-    }
-
-    private static bool IsRolledBackConcurrencyFailure(Exception? exception) =>
-        exception is PostgresException { SqlState: PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.SerializationFailure } ||
-        (exception?.InnerException is { } inner && IsRolledBackConcurrencyFailure(inner));
 
     private static void RequireStaff(string? role)
     {
