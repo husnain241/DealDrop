@@ -7,7 +7,7 @@ namespace DealDrop.IntegrationTests;
 
 public sealed class PostgreSqlFixture : IAsyncLifetime
 {
-    private const string Database = "dealdrop_tests";
+    private const string Database = "dealdrop_db";
     private const string MigrationRole = "dealdrop_test_migrator";
     private const string RuntimeRole = "dealdrop_test_runtime";
 
@@ -31,8 +31,8 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
 
         await using var grants = new NpgsqlCommand(
             """
-            REVOKE ALL ON DATABASE dealdrop_tests FROM PUBLIC;
-            GRANT CONNECT ON DATABASE dealdrop_tests TO dealdrop_test_migrator, dealdrop_test_runtime;
+            REVOKE ALL ON DATABASE dealdrop_db FROM PUBLIC;
+            GRANT CONNECT ON DATABASE dealdrop_db TO dealdrop_test_migrator, dealdrop_test_runtime;
             REVOKE ALL ON SCHEMA public FROM PUBLIC;
             GRANT USAGE, CREATE ON SCHEMA public TO dealdrop_test_migrator;
             GRANT USAGE ON SCHEMA public TO dealdrop_test_runtime;
@@ -50,6 +50,25 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
         CreateContext(MigrationRole, _migrationPassword, $"-c dealdrop.runtime_role={RuntimeRole}");
 
     internal DealDropDbContext CreateRuntimeContext() => CreateContext(RuntimeRole, _runtimePassword);
+
+    internal IReadOnlyDictionary<string, string?> CreateRuntimeSettings()
+    {
+        var connection = new NpgsqlConnectionStringBuilder(_container.GetConnectionString());
+        return new Dictionary<string, string?>
+        {
+            ["Postgres:Host"] = connection.Host,
+            ["Postgres:Port"] = connection.Port.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["Postgres:Database"] = Database,
+            ["Postgres:Username"] = RuntimeRole,
+            ["Postgres:Password"] = _runtimePassword
+        };
+    }
+
+    internal async Task ResetAccountsAsync()
+    {
+        await using var database = CreateMigrationContext();
+        await database.Database.ExecuteSqlRawAsync("TRUNCATE TABLE public.users, public.roles CASCADE");
+    }
 
     private DealDropDbContext CreateContext(string role, string password, string? connectionOptions = null)
     {
