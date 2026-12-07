@@ -9,4 +9,8 @@
     <ProjectReference Include="../DealDrop.Infrastructure/DealDrop.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="DealDrop.IntegrationTests" />
+  </ItemGroup>
+
 </Project>

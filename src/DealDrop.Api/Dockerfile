@@ -17,7 +17,8 @@ RUN dotnet publish src/DealDrop.Api/DealDrop.Api.csproj -c Release --no-restore 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && install -d -m 0700 -o "$APP_UID" /var/lib/dealdrop/data-protection
 WORKDIR /app
 COPY --from=build /out/ ./
 ENV ASPNETCORE_HTTP_PORTS=8080
