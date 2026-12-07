@@ -1,0 +1,94 @@
+<section class="page-panel auth-panel" aria-labelledby="auth-title">
+  <h1 id="auth-title">{{ registration ? 'Create an account' : 'Log in' }}</h1>
+  @if (registered) {
+    <p class="notice" role="status">Your account is ready. Log in to continue.</p>
+  }
+  @if (unavailable) {
+    <p class="notice" role="status">We could not check your session. Try logging in again.</p>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="submit()" [attr.aria-busy]="pending()" novalidate>
+    @if (registration) {
+      <mat-form-field appearance="outline">
+        <mat-label>Full name</mat-label>
+        <input matInput formControlName="fullName" autocomplete="name" required />
+        <mat-error>Enter a full name of 1 to 120 characters.</mat-error>
+      </mat-form-field>
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>Email address</mat-label>
+      <input matInput type="email" formControlName="email" autocomplete="username" required />
+      <mat-error>Enter a valid email address.</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Password</mat-label>
+      <input
+        matInput
+        [type]="revealPassword() ? 'text' : 'password'"
+        formControlName="password"
+        [autocomplete]="registration ? 'new-password' : 'current-password'"
+        (input)="form.controls.confirmation.updateValueAndValidity()"
+        required
+      />
+      <button
+        mat-button
+        matSuffix
+        type="button"
+        (click)="revealPassword.update(toggle)"
+        [attr.aria-label]="revealPassword() ? 'Hide password' : 'Show password'"
+      >
+        {{ revealPassword() ? 'Hide' : 'Show' }}
+      </button>
+      @if (registration) {
+        <mat-hint>Use 15 to 128 characters.</mat-hint>
+      }
+      <mat-error>{{
+        registration ? 'Use 15 to 128 characters.' : 'Enter your password (up to 128 characters).'
+      }}</mat-error>
+    </mat-form-field>
+
+    @if (registration) {
+      <mat-form-field appearance="outline">
+        <mat-label>Confirm password</mat-label>
+        <input
+          matInput
+          [type]="revealPassword() ? 'text' : 'password'"
+          formControlName="confirmation"
+          autocomplete="new-password"
+          required
+        />
+        <mat-error>{{
+          form.controls.confirmation.hasError('required')
+            ? 'Confirm your password.'
+            : 'The passwords must match.'
+        }}</mat-error>
+      </mat-form-field>
+    }
+
+    @if (error()) {
+      <p class="auth-error" role="alert">{{ error() }}</p>
+    }
+
+    <div class="actions">
+      <button mat-flat-button type="submit" [disabled]="pending()">
+        {{ registration ? 'Create account' : 'Log in' }}
+      </button>
+      @if (pending()) {
+        <mat-spinner
+          diameter="22"
+          [attr.aria-label]="registration ? 'Creating account' : 'Logging in'"
+        />
+      }
+    </div>
+  </form>
+
+  <p class="alternate">
+    @if (registration) {
+      Already registered? <a routerLink="/login">Log in</a>
+    } @else {
+      New to DealDrop? <a routerLink="/register">Create an account</a>
+    }
+  </p>
+</section>

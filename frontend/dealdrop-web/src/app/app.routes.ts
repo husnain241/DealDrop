@@ -1,8 +1,11 @@
 import { Routes } from '@angular/router';
+import { requireRole } from './features/auth/auth.guards';
 
 export const routes: Routes = [
   {
     path: 'staff',
+    canActivate: [requireRole('Admin', 'DealManager')],
+    canActivateChild: [requireRole('Admin', 'DealManager')],
     loadComponent: () => import('./layouts/staff-layout/staff-layout').then((m) => m.StaffLayout),
     loadChildren: () => import('./features/staff/staff.routes').then((m) => m.staffRoutes),
   },
@@ -18,13 +21,23 @@ export const routes: Routes = [
       },
       {
         path: 'my-reservations',
+        canActivate: [requireRole('Customer')],
+        canActivateChild: [requireRole('Customer')],
         loadChildren: () =>
           import('./features/reservations/reservation.routes').then((m) => m.reservationRoutes),
       },
       {
         path: 'checkout',
+        canActivate: [requireRole('Customer')],
+        canActivateChild: [requireRole('Customer')],
         loadChildren: () =>
           import('./features/checkout/checkout.routes').then((m) => m.checkoutRoutes),
+      },
+      {
+        path: 'account',
+        title: 'Account | DealDrop',
+        canActivate: [requireRole('Customer', 'DealManager', 'Admin')],
+        loadComponent: () => import('./features/auth/account-page').then((m) => m.AccountPage),
       },
       {
         path: '',
