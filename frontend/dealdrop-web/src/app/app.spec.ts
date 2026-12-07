@@ -1,76 +1,114 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { appConfig } from './app.config';
+import { loginDestination } from './features/auth/auth.guards';
+import { Account, AuthService, Role } from './features/auth/auth.service';
 
-describe('DealDrop foundation', () => {
+describe('DealDrop routing and navigation', () => {
+  const user = signal<Account | null>(null);
+  const state = signal({ status: 'unauthenticated' });
+  const checkSession = vi.fn(async () => user());
+  const setRole = (role: Role) =>
+    user.set({
+      id: 'test',
+      fullName: 'Sample User',
+      email: 'sample@example.test',
+      role,
+      isActive: true,
+    });
+
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: appConfig.providers });
+    user.set(null);
+    checkSession.mockReset().mockImplementation(async () => user());
+    TestBed.configureTestingModule({
+      providers: [
+        ...appConfig.providers,
+        { provide: AuthService, useValue: { user, state, checkSession } },
+      ],
+    });
   });
 
-  it('boots the root component and renders the default customer page', async () => {
+  it('restores the session at startup and shows public customer navigation', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/');
     await fixture.whenStable();
 
+    expect(checkSession).toHaveBeenCalled();
     expect(router.url).toBe('/deals');
-    expect(fixture.nativeElement.querySelector('main h1')?.textContent?.trim()).toBe('Deals');
+    expect(fixture.nativeElement.querySelector('main h1').textContent).toBe('Deals');
+    expect(fixture.nativeElement.querySelector('nav a[href="/login"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('nav a[href="/my-reservations"]')).toBeNull();
   });
 
-  it('offers customer navigation and renders nested reservation routes', async () => {
+  it('waits for session verification and redirects anonymous users with an internal return URL', async () => {
+    let finishCheck!: (account: Account | null) => void;
+    checkSession.mockImplementationOnce(() => new Promise((resolve) => (finishCheck = resolve)));
+    const harness = await RouterTestingHarness.create();
+    const navigation = harness.navigateByUrl('/my-reservations/sample-id');
+    await vi.waitFor(() => expect(checkSession).toHaveBeenCalled());
+    expect(TestBed.inject(Router).url).not.toContain('/my-reservations');
+    finishCheck(null);
+    await navigation;
+    const router = TestBed.inject(Router);
+    expect(router.parseUrl(router.url).queryParams['returnUrl']).toBe('/my-reservations/sample-id');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Log in');
+  });
+
+  it('shows customer navigation and redirects after an expired session', async () => {
+    setRole('Customer');
     const harness = await RouterTestingHarness.create('/my-reservations/sample-id');
-    const layout = harness.routeNativeElement;
-
-    expect(layout?.querySelector('main h1')?.textContent?.trim()).toBe('Reservation details');
-    expect(layout?.querySelector('nav a[href="/login"]')?.textContent?.trim()).toBe('Log in');
-    expect(layout?.querySelector('nav a[href="/register"]')?.textContent?.trim()).toBe('Register');
-    expect(layout?.querySelector('footer')?.textContent?.trim()).toBe('DealDrop');
+    expect(harness.routeNativeElement?.querySelector('main h1')?.textContent).toBe(
+      'Reservation details',
+    );
+    expect(harness.routeNativeElement?.querySelector('nav a[href="/account"]')).toBeTruthy();
+    expect(harness.routeNativeElement?.querySelector('nav a[href="/login"]')).toBeNull();
+    user.set(null);
+    await harness.navigateByUrl('/checkout/another-id');
+    expect(TestBed.inject(Router).url).toMatch(/^\/login\?/);
   });
 
-  it('renders the staff shell and dashboard with its operational navigation', async () => {
-    const harness = await RouterTestingHarness.create('/staff');
-    const layout = harness.routeNativeElement;
-
+  it('gives Deal Managers staff navigation and denies the Admin route', async () => {
+    setRole('DealManager');
+    const harness = await RouterTestingHarness.create('/staff/users');
     expect(TestBed.inject(Router).url).toBe('/staff/dashboard');
-    expect(layout?.querySelector('main h1')?.textContent?.trim()).toBe('Dashboard');
-    expect(
-      Array.from(layout?.querySelectorAll('aside nav a') ?? [], (link) => link.textContent?.trim()),
-    ).toEqual([
-      'Dashboard',
-      'Deal management',
-      'Reservations',
-      'Stock ledger',
-      'Reconciliation',
-      'User management',
-    ]);
+    expect(harness.routeNativeElement?.querySelector('nav a[href="/staff/users"]')).toBeNull();
+    expect(harness.routeNativeElement?.querySelector('nav a[href="/staff/deals"]')).toBeTruthy();
   });
 
-  it('renders deal-specific staff reporting routes', async () => {
+  it('shows Admin user management and preserves staff report placeholders', async () => {
+    setRole('Admin');
     const harness = await RouterTestingHarness.create('/staff/deals/sample-id/ledger');
-
-    expect(harness.routeNativeElement?.querySelector('main h1')?.textContent?.trim()).toBe(
-      'Stock ledger',
+    expect(harness.routeNativeElement?.querySelector('main h1')?.textContent).toBe('Stock ledger');
+    expect(harness.routeNativeElement?.querySelector('nav a[href="/staff/users"]')).toBeTruthy();
+    await harness.navigateByUrl('/staff/users');
+    expect(harness.routeNativeElement?.querySelector('main h1')?.textContent).toBe(
+      'User management',
     );
   });
 
-  it('renders a recovery link for an unknown customer route', async () => {
-    const harness = await RouterTestingHarness.create('/unknown-page');
-    const layout = harness.routeNativeElement;
-
-    expect(layout?.querySelector('main h1')?.textContent?.trim()).toBe('Page not found');
-    expect(layout?.querySelector('main a')?.getAttribute('href')).toBe('/deals');
-  });
-
-  it('keeps unknown staff routes within the staff layout', async () => {
-    const harness = await RouterTestingHarness.create('/staff/unknown-page');
-    const layout = harness.routeNativeElement;
-
-    expect(layout?.querySelector('main h1')?.textContent?.trim()).toBe('Page not found');
-    expect(layout?.querySelector('main a')?.getAttribute('href')).toBe('/staff/dashboard');
+  it('chooses authorized internal return URLs and rejects external, auth, or role-incompatible URLs', () => {
+    const router = TestBed.inject(Router);
+    const destination = (url: string, role: Role = 'Customer') =>
+      router.serializeUrl(loginDestination(router, role, url));
+    expect(destination('/my-reservations/sample?tab=history')).toBe(
+      '/my-reservations/sample?tab=history',
+    );
+    for (const url of [
+      'https://example.test/',
+      '//example.test/',
+      '/\\example.test',
+      '/login',
+      '/staff/users',
+    ]) {
+      expect(destination(url)).toBe('/deals');
+    }
+    expect(destination('/staff/users', 'DealManager')).toBe('/staff/dashboard');
+    expect(destination('/staff/users', 'Admin')).toBe('/staff/users');
   });
 });

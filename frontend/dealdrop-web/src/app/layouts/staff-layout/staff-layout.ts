@@ -1,19 +1,28 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AccountActions } from '../../features/auth/account-actions';
+import { AuthService } from '../../features/auth/auth.service';
 
 @Component({
   selector: 'app-staff-layout',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, AccountActions],
   template: `
     <div class="staff-layout">
       <aside class="staff-sidebar">
         <a class="brand" routerLink="/staff/dashboard">DealDrop Staff</a>
         <nav aria-label="Staff navigation">
-          @for (item of navigation; track item.url) {
-            <a [routerLink]="item.url" routerLinkActive="active" ariaCurrentWhenActive="page">{{
-              item.label
-            }}</a>
+          <a routerLink="/staff/dashboard" routerLinkActive="active" ariaCurrentWhenActive="page"
+            >Dashboard</a
+          >
+          <a routerLink="/staff/deals" routerLinkActive="active" ariaCurrentWhenActive="page"
+            >Deal management</a
+          >
+          @if (user()?.role === 'Admin') {
+            <a routerLink="/staff/users" routerLinkActive="active" ariaCurrentWhenActive="page"
+              >User management</a
+            >
           }
+          <app-account-actions />
         </nav>
       </aside>
 
@@ -24,12 +33,5 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
   `,
 })
 export class StaffLayout {
-  protected readonly navigation = [
-    { url: '/staff/dashboard', label: 'Dashboard' },
-    { url: '/staff/deals', label: 'Deal management' },
-    { url: '/staff/reservations', label: 'Reservations' },
-    { url: '/staff/stock-ledger', label: 'Stock ledger' },
-    { url: '/staff/reconciliation', label: 'Reconciliation' },
-    { url: '/staff/users', label: 'User management' },
-  ];
+  protected readonly user = inject(AuthService).user;
 }

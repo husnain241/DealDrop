@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { requireRole } from '../auth/auth.guards';
 import { placeholderRoute } from '../../shared/page-placeholder/page-placeholder';
 
 export const staffRoutes: Routes = [
@@ -10,7 +11,7 @@ export const staffRoutes: Routes = [
   placeholderRoute('reservations', 'Reservations'),
   placeholderRoute('deals/:id/ledger', 'Stock ledger'),
   placeholderRoute('deals/:id/reconciliation', 'Reconciliation'),
-  placeholderRoute('users', 'User management'),
+  { ...placeholderRoute('users', 'User management'), canActivate: [requireRole('Admin')] },
   placeholderRoute(
     'stock-ledger',
     'Stock ledger',

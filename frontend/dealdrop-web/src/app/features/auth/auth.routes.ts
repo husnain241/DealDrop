@@ -1,7 +1,18 @@
 import { Routes } from '@angular/router';
-import { placeholderRoute } from '../../shared/page-placeholder/page-placeholder';
+import { anonymousOnly } from './auth.guards';
 
 export const authRoutes: Routes = [
-  placeholderRoute('login', 'Log in'),
-  placeholderRoute('register', 'Register'),
+  {
+    path: 'login',
+    title: 'Log in | DealDrop',
+    canActivate: [anonymousOnly],
+    loadComponent: () => import('./auth-page').then((m) => m.AuthPage),
+  },
+  {
+    path: 'register',
+    title: 'Register | DealDrop',
+    canActivate: [anonymousOnly],
+    data: { registration: true },
+    loadComponent: () => import('./auth-page').then((m) => m.AuthPage),
+  },
 ];

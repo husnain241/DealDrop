@@ -15,7 +15,7 @@ DealDrop is a single-company flash-deal reservation platform. Staff schedule lim
 
 ## Development status
 
-The backend includes API, Worker and PaymentMock hosts, a domain model, and PostgreSQL persistence with separate initial migrations. Angular provides customer and staff layouts with placeholder routes. Docker Compose brings up the application hosts and supporting services for local development. Business endpoints and authentication behavior are pending.
+The backend includes API, Worker and PaymentMock hosts, a domain model, and PostgreSQL persistence with separate initial migrations. Angular provides customer registration, login, logout, account information, and role-based navigation. Deal, reservation, checkout, and staff management pages remain placeholders. Docker Compose brings up the application hosts and supporting services for local development.
 
 ## Run the development stack
 
@@ -174,4 +174,4 @@ try {
 }
 ```
 
-On a fresh database, the command creates `admin@dealdrop.test`, `manager@dealdrop.test`, `reviewer@dealdrop.test`, and `customer01@dealdrop.test` through `customer50@dealdrop.test`. Run it before opening the demo to reviewers. Repeat runs preserve existing credentials and fail if a seed email has a different role. Share reviewer passwords through a private channel. Use the same-origin HTTPS API until the Angular authentication screens are available. See the [API authentication flow](docs/api-design.md#browser-authentication).
+On a fresh database, the command creates `admin@dealdrop.test`, `manager@dealdrop.test`, `reviewer@dealdrop.test`, and `customer01@dealdrop.test` through `customer50@dealdrop.test`. Run it before opening the demo to reviewers. Repeat runs preserve existing credentials and fail if a seed email has a different role. Share reviewer passwords through a private channel. Use `https://localhost:8080/login` to sign in. Public registration at `/register` creates a Customer account and then returns to login. See the [API authentication flow](docs/api-design.md#browser-authentication).

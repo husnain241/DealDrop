@@ -95,6 +95,8 @@ See the [implementation plan](implementation-plan.md#open-decisions) for unresol
 
 The Angular application uses standalone customer and staff layouts in `frontend/dealdrop-web/src/app/layouts`. Lazy feature routes live in `features`, and reusable placeholder UI lives in `shared`. Angular HttpClient uses same-origin relative API paths under `/api/v1`. The development proxy targets the documented local API address.
 
+The authentication feature keeps the current account DTO and session status in Angular signals. Startup and protected route navigation check `/auth/me`. Login and logout bootstrap antiforgery before submitting and refresh it after the identity changes. Angular adds the standard XSRF header to same-origin mutations. The browser manages the server session cookie, and client code stores no credentials or tokens. Route guards and navigation use the current role for UX. The API enforces authorization independently.
+
 ## Account and session lifecycle
 
 The API authenticates with a custom ASP.NET Core handler backed by a PostgreSQL session lookup. The Secure, HttpOnly, SameSite=Lax host-only cookie carries a fresh 256-bit opaque credential. PostgreSQL stores its SHA-256 digest. Each authenticated request checks the session, expiration, active account, and current role before constructing a principal. Sessions expire after eight hours by default, configurable via `Accounts__SessionHours`, with absolute expiry. Data Protection protects antiforgery tokens. Compose persists its keys in a dedicated volume, and the API accepts one hop of forwarded IP and scheme data from its configured Nginx address.
