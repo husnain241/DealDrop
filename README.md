@@ -19,6 +19,20 @@ The backend includes API, Worker and PaymentMock hosts, a domain model, and Post
 
 ## Run the development stack
 
+### Localhost HTTPS certificate
+
+From the repository root, use your regular development account to trust and export the same .NET development certificate in one command. Accept the account's trust prompt if one appears.
+
+```powershell
+$tlsDirectory = (New-Item -ItemType Directory -Path .tmp/dealdrop-https -Force).FullName
+dotnet dev-certs https --trust --format PEM --no-password --export-path (Join-Path $tlsDirectory 'localhost.pem')
+dotnet dev-certs https --check --trust
+```
+
+The PEM export writes `localhost.pem` and its matching `localhost.key` to `.tmp/dealdrop-https`. Compose mounts both files read-only into Nginx. Keep the private key in this Git-ignored directory and use it only for local development. Open the site by its certificate name, `localhost`. When renewing the certificate, repeat the commands above and run `docker compose up -d --no-build --no-deps --force-recreate --wait frontend` to load the renewed files. Keep TLS verification enabled.
+
+### Docker Compose startup
+
 Start Docker Desktop with Linux containers enabled. From the repository root, copy `.env.example` to `.env` if needed, then set five distinct local passwords for the PostgreSQL bootstrap administrator and the runtime and migration accounts for each database. Create the Redis password file once. Git ignores both local files.
 
 ```powershell
@@ -38,7 +52,11 @@ docker compose up -d --wait
 docker compose ps
 ```
 
-Open `http://localhost:8080` for Angular. Nginx serves SPA routes and forwards same-origin `/api/v1` requests to the API. The application health checks report process availability. PostgreSQL and Redis have their own service probes. Business endpoints will be added in later milestones.
+If the images are already built and the image inputs have not changed, use `docker compose up -d --no-build --wait` to apply Compose-only changes.
+
+Open `https://localhost:8080` for Angular. Nginx terminates TLS with the mounted localhost certificate, serves SPA routes, and forwards same-origin `/api/v1` requests to the private API address. The application health checks report process availability. PostgreSQL and Redis have their own service probes.
+
+For a command-line client that uses a separate trust store, pass the public PEM explicitly. For example, run `curl.exe --fail --cacert .tmp/dealdrop-https/localhost.pem https://localhost:8080/health` from the repository root.
 
 The six containers have a combined runtime memory limit of 1,440 MiB. The serial build command above limits build concurrency on smaller Docker Desktop VMs.
 
@@ -50,7 +68,7 @@ The PostgreSQL bootstrap script provisions databases and login roles on first in
 
 For a volume initialized with an earlier bootstrap, apply the new role grants and transfer existing application object ownership to the migration role as a database administrator before switching credentials. Changing `.env` alone does not update existing PostgreSQL roles. `docker compose down` preserves the PostgreSQL and Redis volumes.
 
-The development stack serves HTTP on loopback. Use HTTPS for deployments and for local secure-cookie testing once certificate configuration is agreed.
+Nginx replaces incoming forwarded IP and scheme headers with the values from its own connection. The API trusts a single hop from Nginx's static address, `10.210.52.2`, on the isolated web network. Docker assigns dynamic addresses from `10.210.52.8/29` within the `10.210.52.0/28` subnet, leaving the Nginx address available even when the API starts first. The defaults require no environment overrides. If the subnet conflicts with another network, set `FRONTEND_WEB_SUBNET`, `FRONTEND_WEB_DYNAMIC_RANGE`, and `FRONTEND_PROXY_IP` together in `.env`. Choose an unused subnet, a dynamic range contained in it, and an unused proxy address inside the subnet and outside that range. The `api-protection-keys` volume keeps antiforgery Data Protection keys across container restarts. Use a deployment certificate and protect the key store outside local development.
 
 ## Work with database migrations
 
@@ -102,7 +120,7 @@ dotnet build DealDrop.slnx --no-restore
 To check the local hosts, run each command in a separate PowerShell terminal.
 
 ```powershell
-dotnet run --project src/DealDrop.Api --no-build -- --urls http://localhost:5080 --environment Development
+dotnet run --project src/DealDrop.Api --no-build -- --urls https://localhost:7080 --environment Development
 dotnet run --project src/DealDrop.PaymentMock --no-build -- --urls http://localhost:5081 --environment Development
 ```
 
@@ -113,16 +131,18 @@ Both hosts serve `GET /health` and expose the OpenAPI document at `/openapi/v1.j
 Use Node.js 24 LTS. From the repository root, run the following in PowerShell.
 
 ```powershell
+$tlsDirectory = (Resolve-Path .tmp/dealdrop-https).Path
+$env:NODE_EXTRA_CA_CERTS = Join-Path $tlsDirectory 'localhost.pem'
 cd frontend/dealdrop-web
 npm ci
-npm start
+npm start -- --ssl --ssl-cert "$env:NODE_EXTRA_CA_CERTS" --ssl-key (Join-Path $tlsDirectory 'localhost.key')
 ```
 
-Open `http://localhost:4200` for the customer area or `http://localhost:4200/staff` for the staff area. In a separate terminal, start the main API with the command above when testing the proxy. The Angular development server forwards relative `/api/v1` requests to `http://localhost:5080`.
+Open `https://localhost:4200` for the customer area or `https://localhost:4200/staff` for the staff area. In a separate terminal, start the main API with the command above. The Angular development server forwards relative `/api/v1` requests to `https://localhost:7080`. Node uses the exported localhost certificate to verify the API certificate in this terminal.
 
 From `frontend/dealdrop-web`, run `npm run build` for a production build or `npm test -- --watch=false` for the foundation tests.
 
-When authentication is implemented, serve the app and API through the same HTTPS origin. The API will issue Secure, HttpOnly, SameSite session cookies, and the client and API must agree on antiforgery token delivery and validation for mutations. The API enforces authorization. Browser storage must remain free of authentication credentials.
+The same-origin HTTPS proxy supports Secure, HttpOnly, SameSite session cookies and Angular's antiforgery header conventions. The API enforces authorization. Browser storage must remain free of authentication credentials.
 
 ## Documentation
 
@@ -134,3 +154,24 @@ When authentication is implemented, serve the app and API through the same HTTPS
 - [Assignment design summary](docs/design-document.md)
 - [Four-day implementation plan](docs/implementation-plan.md)
 - [Contributor instructions](AGENTS.md) and [AI usage log](AI_USAGE.md)
+
+## Provision demo accounts
+
+Apply the DealDrop migrations and configure the API's runtime database credentials first. Run the following from the repository root in PowerShell. Enter four development-only passphrases of 15 to 128 characters. Use a distinct passphrase for each reviewer role and one shared passphrase for the 50 load-test customers.
+
+```powershell
+foreach ($name in 'AdminPassword', 'ManagerPassword', 'ReviewerPassword', 'TestCustomerPassword') {
+    $value = [Net.NetworkCredential]::new('', (Read-Host $name -AsSecureString)).Password
+    Set-Item -LiteralPath "Env:DemoAccounts__$name" -Value $value
+    Remove-Variable value
+}
+try {
+    dotnet run --project src/DealDrop.Api --no-build -- --environment Development --seed-demo-accounts
+} finally {
+    foreach ($name in 'AdminPassword', 'ManagerPassword', 'ReviewerPassword', 'TestCustomerPassword') {
+        Remove-Item -LiteralPath "Env:DemoAccounts__$name"
+    }
+}
+```
+
+On a fresh database, the command creates `admin@dealdrop.test`, `manager@dealdrop.test`, `reviewer@dealdrop.test`, and `customer01@dealdrop.test` through `customer50@dealdrop.test`. Run it before opening the demo to reviewers. Repeat runs preserve existing credentials and fail if a seed email has a different role. Share reviewer passwords through a private channel. Use the same-origin HTTPS API until the Angular authentication screens are available. See the [API authentication flow](docs/api-design.md#browser-authentication).
