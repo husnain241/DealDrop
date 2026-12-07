@@ -16,9 +16,9 @@ stateDiagram-v2
   Ended --> [*]
 ```
 
-Reject invalid transitions and apply time checks even when scheduled processing lags. Existing eligible holds may be paid after the deal ends. Deal Managers cannot edit deals after going live. The exact protected fields, treatment of a deal that activates directly into SoldOut, and post-activation adjustment permissions need clarification. Manual ending remains open.
+Reject invalid transitions and apply time checks even when scheduled processing lags. Existing eligible holds may be paid after the deal ends. The Worker polls for due transitions every five seconds. Public reads calculate effective availability and lifecycle status from database time and exclude ended deals immediately. Manual ending remains open.
 
-The domain currently exposes deal-detail updates only in Draft. Scheduled edits and role-specific edit permissions remain open for the application milestone.
+Admin and Deal Manager can create, edit Draft details, and schedule a Draft with a future start. Admin has access across owners and Deal Manager access is limited to owned deals. All detail fields become immutable once scheduled. The schedule and the same editing restriction apply to a deal that activates directly into SoldOut.
 
 ## Reservation and payment lifecycle
 
@@ -61,6 +61,8 @@ Only eligible Held reservations can start payment. A successful eligible databas
 Balances remain non-negative and total equals available plus held plus sold. Sum ledger deltas from zero, including initialization, to reproduce all balances. Release held units exactly once. Count Held, PaymentPending and Confirmed toward a customer's limit, including expired-by-clock holds until the release commits. Persist history with each reservation state change.
 
 Initialization may record zero units, so a deal can start with empty inventory. A stock adjustment requires a nonzero delta.
+
+Admin may adjust stock on Draft, Scheduled, Live or SoldOut deals. Published deals become ineligible at their end deadline. An adjustment changes only total and available stock and records a reason and the authenticated actor. Reject any adjustment that would make available stock negative or overflow the supported integer total.
 
 Create the initial Held history entry with a null previous status. Update deal state in the same stock transaction when a movement crosses the sold-out threshold. The end deadline takes precedence over activation or reopening. Run reconciliation against a consistent database snapshot of balances and ledger totals so concurrent commits cannot create a false discrepancy.
 

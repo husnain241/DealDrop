@@ -105,4 +105,10 @@ Identity handles user and role persistence. The hasher uses NSec Argon2id with 3
 
 Account creation and membership commit together. Administrative writes take a transaction-scoped PostgreSQL advisory lock before the target user row lock. Login locks the user row before checking current account state and creating a session. Role changes and deactivation revoke sessions in the same transaction. The first request after that transaction commits sees the revocation. Already-running requests can continue, so future critical business writes must revalidate access within their own transaction as needed.
 
-The API requires authentication by default. Explicit public routes include registration, login, CSRF bootstrap, health, and the development OpenAPI endpoint. Central policies enforce Admin, Staff, and Customer roles and the agreed ownership rules. Deal editing and stock adjustment permissions remain with their feature milestones.
+The API requires authentication by default. Explicit public routes include registration, login, CSRF bootstrap, public deal browsing, health, and the development OpenAPI endpoint. Central policies enforce Admin, Staff, and Customer roles and the agreed ownership rules.
+
+### Deal management and lifecycle
+
+Deal management is shared between the API and Worker through Application contracts and the PostgreSQL implementation. Deal creation writes the Draft, inventory and initial ledger entry together. An existing deal writer takes its row lock first. Staff mutations then lock the actor's user and session rows in that order and recheck authorization, expiry and the deal deadline using PostgreSQL time. Stock adjustments commit the inventory, effective lifecycle change and append-only audit entry together.
+
+The Worker checks up to 100 due deals per five-second poll. Each deal is processed in its own Read Committed transaction. A busy deal is skipped and can be picked up on a later poll. Public queries apply the same deadline rules without waiting for a Worker update. Deal responses are marked `no-store` to keep caches from serving stale state. Retries are limited to PostgreSQL deadlock or serialization failures that abort the transaction.

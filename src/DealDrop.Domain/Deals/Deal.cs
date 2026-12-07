@@ -108,15 +108,8 @@ public sealed class Deal
 
     public bool RefreshStatus(int availableStock, DateTimeOffset now)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(availableStock);
         var observedAt = DomainValidation.EventTime(now, UpdatedAt, nameof(now));
-        var nextStatus = Status switch
-        {
-            DealStatus.Draft or DealStatus.Ended => Status,
-            _ when observedAt >= EndAt => DealStatus.Ended,
-            DealStatus.Scheduled when observedAt < GoLiveAt => Status,
-            _ => availableStock == 0 ? DealStatus.SoldOut : DealStatus.Live
-        };
+        var nextStatus = StatusAt(availableStock, observedAt);
 
         if (nextStatus == Status)
         {
@@ -126,6 +119,18 @@ public sealed class Deal
         Status = nextStatus;
         UpdatedAt = observedAt;
         return true;
+    }
+
+    public DealStatus StatusAt(int availableStock, DateTimeOffset now)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(availableStock);
+        return Status switch
+        {
+            DealStatus.Draft or DealStatus.Ended => Status,
+            _ when now >= EndAt => DealStatus.Ended,
+            DealStatus.Scheduled when now < GoLiveAt => Status,
+            _ => availableStock == 0 ? DealStatus.SoldOut : DealStatus.Live
+        };
     }
 
     [MemberNotNull(nameof(Title), nameof(Description), nameof(ImageUrl), nameof(Currency))]
