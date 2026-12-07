@@ -74,6 +74,8 @@ services:
       dockerfile: src/DealDrop.Worker/Dockerfile
     environment:
       <<: *dealdrop-database
+      ReservationExpiration__PollSeconds: ${RESERVATION_EXPIRATION_POLL_SECONDS:-5}
+      ReservationExpiration__BatchSize: ${RESERVATION_EXPIRATION_BATCH_SIZE:-100}
       Redis__Endpoint: redis:6379
       Redis__PasswordFile: /run/secrets/redis_password
       PaymentMock__BaseUrl: http://payment-mock:8080
