@@ -94,3 +94,13 @@ docker-compose.yml
 See the [implementation plan](implementation-plan.md#open-decisions) for unresolved design choices.
 
 The Angular application uses standalone customer and staff layouts in `frontend/dealdrop-web/src/app/layouts`. Lazy feature routes live in `features`, and reusable placeholder UI lives in `shared`. Angular HttpClient uses same-origin relative API paths under `/api/v1`. The development proxy targets the documented local API address.
+
+## Account and session lifecycle
+
+The API authenticates with a custom ASP.NET Core handler backed by a PostgreSQL session lookup. The Secure, HttpOnly, SameSite=Lax host-only cookie carries a fresh 256-bit opaque credential. PostgreSQL stores its SHA-256 digest. Each authenticated request checks the session, expiration, active account, and current role before constructing a principal. Sessions expire after eight hours by default, configurable via `Accounts__SessionHours`, with absolute expiry. Data Protection protects antiforgery tokens. Compose persists its keys in a dedicated volume, and the API accepts one hop of forwarded IP and scheme data from its configured Nginx address.
+
+Identity handles user and role persistence. The hasher uses NSec Argon2id with 32 MiB of memory, two passes, parallelism one, and random 16-byte salts. The PHC string records parameters and supports upgrades when an older hash verifies. The password policy allows Unicode and spaces, requires 15 to 128 code points for new accounts, and rejects a small set of common passwords. Login and public registration share in-process client and identifier counters, each capped at 4,096 distinct keys per one-minute window. They also share a concurrency budget with staff creation. Use a shared limiter before deploying multiple API instances. Password reset, email verification, and MFA are outside this milestone.
+
+Account creation and membership commit together. Administrative writes take a transaction-scoped PostgreSQL advisory lock before the target user row lock. Login locks the user row before checking current account state and creating a session. Role changes and deactivation revoke sessions in the same transaction. The first request after that transaction commits sees the revocation. Already-running requests can continue, so future critical business writes must revalidate access within their own transaction as needed.
+
+The API requires authentication by default. Explicit public routes include registration, login, CSRF bootstrap, health, and the development OpenAPI endpoint. Central policies enforce Admin, Staff, and Customer roles and the agreed ownership rules. Deal editing and stock adjustment permissions remain with their feature milestones.

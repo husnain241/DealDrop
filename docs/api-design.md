@@ -104,11 +104,13 @@ Examples are illustrative, including currency. The server derives identity from 
 | 200 | Successful read or approved payment |
 | 201 | Resource created |
 | 202 | Payment pending |
-| 400 | `VALIDATION_FAILED`, `INVALID_TEST_CARD` |
-| 401 | Missing or invalid authentication, `INVALID_CREDENTIALS` for failed login |
+| 204 | Successful logout or CSRF bootstrap |
+| 400 | `VALIDATION_FAILED`, `CSRF_VALIDATION_FAILED`, `INVALID_TEST_CARD` |
+| 401 | `UNAUTHENTICATED` for missing or invalid sessions, `INVALID_CREDENTIALS` for failed login |
 | 403 | `FORBIDDEN` |
 | 404 | `RESOURCE_NOT_FOUND`, including concealed resources |
-| 409 | `EMAIL_ALREADY_EXISTS`, `DEAL_NOT_LIVE`, `INSUFFICIENT_STOCK`, `CUSTOMER_LIMIT_EXCEEDED`, `HOLD_EXPIRED`, `INVALID_STATE_TRANSITION`, `PAYMENT_ALREADY_PENDING`, `IDEMPOTENCY_CONFLICT` |
+| 409 | `EMAIL_ALREADY_EXISTS`, `ADMIN_STATE_CONFLICT`, `DEAL_NOT_LIVE`, `INSUFFICIENT_STOCK`, `CUSTOMER_LIMIT_EXCEEDED`, `HOLD_EXPIRED`, `INVALID_STATE_TRANSITION`, `PAYMENT_ALREADY_PENDING`, `IDEMPOTENCY_CONFLICT` |
+| 413 | REQUEST_TOO_LARGE |
 | 422 | `PAYMENT_DECLINED` after definitive decline |
 | 429 | `RATE_LIMIT_EXCEEDED` |
 | 503 | `SERVICE_UNAVAILABLE` |
@@ -124,3 +126,16 @@ Authenticate and enforce resource access before returning stored data. Resolve a
 The client can use GET payment endpoints for the latest state after a `202`. Confirm whether subsequent POST replays should return the original `202` or the latest definitive result. Key limits, retention and exact replay semantics for in-flight claims remain open. PaymentMock uses an independent unique provider key and rejects reuse with materially different parameters.
 
 The supplied endpoint list covers inventory, ledger and reconciliation. The contract for mandatory Admin analytics access remains open alongside the scope of optional staff analytics and date filtering.
+
+## Browser authentication
+
+Use relative URLs from the Angular origin over HTTPS. Before registration or login, call `GET /api/v1/auth/csrf`. The response is `204` with a protected antiforgery cookie and a readable `XSRF-TOKEN` cookie. Send the current token as `X-XSRF-TOKEN` on browser mutations. Call the bootstrap endpoint again after successful login and after successful logout so the request token is issued for the new identity.
+
+- Registration returns `201` and a user DTO. Log in separately.
+- Send `{"email":"customer@example.test","password":"example-only-passphrase"}` to login. A successful response is `200` with the safe user DTO and an opaque session cookie. The DTO fields are `id`, `fullName`, `email`, `role`, and `isActive`.
+- `GET /auth/me` returns the same DTO for a valid session. Protected requests with an invalid, expired, or revoked session return `401`.
+- Logout returns `204` after revoking the session and clearing its cookie. Replaying the revoked credential returns `401`.
+- `GET /users` accepts `page`, `pageSize`, `role`, and `isActive`. The response contains `items`, `page`, `pageSize`, and `totalCount`.
+- Staff creation accepts `fullName`, `email`, `password`, and `role` (`Admin` or `DealManager`). The role and status patches accept `{"role":"DealManager"}` and `{"isActive":false}`, respectively.
+
+Registration and login share limits of 30 requests per client and eight per normalized identifier per minute. Password work uses a shared two-request concurrency budget. The credential endpoints limit bodies to 8 KiB. Oversized requests return `413` and rate-limited requests return `429`. Common problem codes include `VALIDATION_FAILED`, `CSRF_VALIDATION_FAILED`, `INVALID_CREDENTIALS`, `UNAUTHENTICATED`, `FORBIDDEN`, `RESOURCE_NOT_FOUND`, `EMAIL_ALREADY_EXISTS`, `ADMIN_STATE_CONFLICT`, and `SERVICE_UNAVAILABLE`.

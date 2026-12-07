@@ -20,7 +20,7 @@ Before Day 1, confirm a Docker-capable development or verification environment f
 | Local HTTPS certificate setup | Open. Secure cookie and same-origin flows require a working HTTPS setup. |
 | Admin stock-adjustment boundaries | Open. Clarify allowed roles, states and adjustment limits, including Deal Manager permissions. |
 | Manual deal ending | Open. The specified transitions describe scheduled ending. |
-| Detailed session implementation | Open. Confirm cookie/token format, expiration, rotation, and exact CSRF mechanics. |
+| Detailed session implementation | Task 5.9 uses opaque revocable cookies with an eight-hour absolute default. Bootstrap a fresh CSRF token before registration or login and after login or logout. |
 | Reconciliation backoff and alert thresholds | Open. Five seconds is the proposed outbound API timeout. |
 | Optional waitlist inventory design | Deferred. Exclusive offers need a stock-allocation decision before implementation. |
 | Post-activation edits | Clarify the protected fields, which changes Admin can make and how direct Scheduled-to-SoldOut activation affects editing. |
@@ -29,7 +29,7 @@ Before Day 1, confirm a Docker-capable development or verification environment f
 | Idempotency lifecycle | Confirm key limits, retention, replay handling while work is in flight, and which rejected requests retain their result. |
 | API access and reporting | Confirm anonymous browsing, Admin creation, and the scope of mandatory Admin analytics versus Should analytics and date filtering. |
 | Deal editing and visibility | Confirm which Scheduled edits are allowed, who can schedule, and whether sold-out or ended deals are visible through customer detail routes. |
-| Reviewer and load accounts | Confirm whether the Customer reviewer is included in the 50 seeded customers and how the load harness provisions 1,000 distinct customers. |
+| Reviewer and load accounts | Task 5.9 seeds 53 accounts on a fresh development database. This includes three reviewer accounts and 50 additional Customers. Provisioning 1,000 distinct load accounts remains open. |
 
 Docker Desktop and the local Compose configuration are available for the infrastructure milestone. Review the documentation and render the Mermaid diagrams before submission. Run the acceptance checks once their corresponding features exist.
 
