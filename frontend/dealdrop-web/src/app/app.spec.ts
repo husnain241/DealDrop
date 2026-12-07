@@ -3,10 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { of } from 'rxjs';
 import { App } from './app';
 import { appConfig } from './app.config';
 import { loginDestination } from './features/auth/auth.guards';
 import { Account, AuthService, Role } from './features/auth/auth.service';
+import { DealApi } from './features/deals/deal-api';
 
 describe('DealDrop routing and navigation', () => {
   const user = signal<Account | null>(null);
@@ -28,6 +30,17 @@ describe('DealDrop routing and navigation', () => {
       providers: [
         ...appConfig.providers,
         { provide: AuthService, useValue: { user, state, checkSession } },
+        {
+          provide: DealApi,
+          useValue: {
+            listPublic: () =>
+              of({
+                data: { items: [], page: 1, pageSize: 12, totalCount: 0 },
+                serverTime: Date.now(),
+              }),
+            ledger: () => of({ items: [], page: 1, pageSize: 20, totalCount: 0 }),
+          },
+        },
       ],
     });
   });
@@ -81,7 +94,7 @@ describe('DealDrop routing and navigation', () => {
     expect(harness.routeNativeElement?.querySelector('nav a[href="/staff/deals"]')).toBeTruthy();
   });
 
-  it('shows Admin user management and preserves staff report placeholders', async () => {
+  it('shows Admin user management and the staff stock ledger route', async () => {
     setRole('Admin');
     const harness = await RouterTestingHarness.create('/staff/deals/sample-id/ledger');
     expect(harness.routeNativeElement?.querySelector('main h1')?.textContent).toBe('Stock ledger');

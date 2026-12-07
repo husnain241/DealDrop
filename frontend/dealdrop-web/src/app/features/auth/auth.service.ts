@@ -99,7 +99,7 @@ export class AuthService {
     }
   }
 
-  private csrf(): Promise<void> {
+  csrf(): Promise<void> {
     return firstValueFrom(this.http.get<void>(authUrl + '/csrf'));
   }
 

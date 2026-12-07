@@ -1,0 +1,122 @@
+<section class="deal-page" [attr.aria-busy]="loading() || pending()">
+  <a mat-button routerLink="/staff/deals">Back to deal management</a>
+  @if (notice()) {
+    <p role="status">{{ notice() }}</p>
+  }
+  @if (loading()) {
+    <mat-spinner diameter="30" aria-label="Loading deal and inventory" />
+  } @else if (error()) {
+    <div class="notice" role="alert">
+      <h1>Deal unavailable</h1>
+      <p>{{ error() }}</p>
+      <button mat-stroked-button type="button" (click)="refresh()">Try again</button>
+    </div>
+  } @else if (item(); as current) {
+    @let allowed = actions(user(), current);
+    <header>
+      <div>
+        <h1>{{ current.deal.title }}</h1>
+        <p><app-deal-status [status]="current.deal.status" /></p>
+      </div>
+      <div class="actions">
+        @if (allowed.edit) {
+          <a mat-stroked-button [routerLink]="['/staff/deals', current.deal.id, 'edit']">Edit</a>
+        }
+        <button mat-button type="button" (click)="refresh()" [disabled]="pending()">Refresh</button>
+      </div>
+    </header>
+    <div class="overview">
+      <app-deal-image [source]="current.deal.imageUrl" [title]="current.deal.title" />
+      <section class="panel">
+        <h2>Deal details</h2>
+        <p class="description">{{ current.deal.description }}</p>
+        <div class="price">
+          <strong>{{ current.deal.dealPrice | currency: current.deal.currency }}</strong>
+          <del>{{ current.deal.originalPrice | currency: current.deal.currency }}</del>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>Starts</dt>
+            <dd>{{ current.deal.goLiveAt | date: 'medium' }}</dd>
+          </div>
+          <div>
+            <dt>Ends</dt>
+            <dd>{{ current.deal.endAt | date: 'medium' }}</dd>
+          </div>
+          <div>
+            <dt>Customer limit</dt>
+            <dd>{{ current.deal.customerLimit }}</dd>
+          </div>
+          <div>
+            <dt>Hold duration</dt>
+            <dd>{{ current.deal.holdDurationSeconds }} seconds</dd>
+          </div>
+        </dl>
+        @if (allowed.schedule) {
+          <app-schedule-deal [item]="current" (scheduled)="scheduled()" />
+        }
+      </section>
+    </div>
+    @if (inventory(); as stock) {
+      <section class="panel inventory">
+        <header>
+          <h2>Inventory</h2>
+          <a mat-stroked-button [routerLink]="['/staff/deals', current.deal.id, 'ledger']"
+            >Stock ledger</a
+          >
+        </header>
+        <dl class="facts">
+          <div>
+            <dt>Total stock</dt>
+            <dd>{{ stock.totalStock }}</dd>
+          </div>
+          <div>
+            <dt>Available stock</dt>
+            <dd>{{ stock.availableStock }}</dd>
+          </div>
+          <div>
+            <dt>Held stock</dt>
+            <dd>{{ stock.heldStock }}</dd>
+          </div>
+          <div>
+            <dt>Sold stock</dt>
+            <dd>{{ stock.soldStock }}</dd>
+          </div>
+        </dl>
+        @if (allowed.adjust) {
+          <form [formGroup]="adjustment" (ngSubmit)="adjust()" novalidate>
+            <h3>Adjust stock</h3>
+            <mat-form-field appearance="outline">
+              <mat-label>Quantity change</mat-label>
+              <input matInput type="number" step="1" formControlName="quantityDelta" required />
+              <mat-hint
+                >Use a positive number to add stock or a negative number to remove it.</mat-hint
+              >
+              <mat-error>Enter a whole-number change.</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Reason</mat-label
+              ><textarea
+                matInput
+                formControlName="reason"
+                rows="2"
+                maxlength="500"
+                required
+              ></textarea>
+              <mat-error>Enter a reason of up to 500 characters.</mat-error>
+            </mat-form-field>
+            @if (adjustmentProblem()) {
+              <p role="alert" class="error">{{ adjustmentProblem() }}</p>
+            }
+            <div class="actions">
+              <button mat-flat-button type="submit" [disabled]="pending()">Apply adjustment</button>
+              @if (pending()) {
+                <mat-spinner diameter="22" aria-label="Adjusting stock" />
+              }
+            </div>
+          </form>
+        }
+      </section>
+    }
+  }
+</section>

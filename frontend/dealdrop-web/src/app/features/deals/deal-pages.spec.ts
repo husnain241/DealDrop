@@ -1,0 +1,94 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { of, Subject } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
+import { DealApi, StaffDeal } from './deal-api';
+import { PublicDeals } from './public-deals';
+import { ScheduleAction } from './schedule-action';
+
+const time = Date.parse('2026-12-08T10:00:00Z');
+const item: StaffDeal = {
+  createdByUserId: 'owner',
+  createdAt: new Date(time).toISOString(),
+  updatedAt: new Date(time).toISOString(),
+  inventory: {
+    dealId: 'sample',
+    totalStock: 2,
+    availableStock: 2,
+    heldStock: 0,
+    soldStock: 0,
+    updatedAt: new Date(time).toISOString(),
+  },
+  deal: {
+    id: 'sample',
+    title: 'Travel mug',
+    description: 'Steel mug',
+    originalPrice: 30,
+    dealPrice: 15,
+    currency: 'USD',
+    imageUrl: 'https://example.test/mug.png',
+    availableStock: 2,
+    status: 'Draft',
+    goLiveAt: new Date(time + 65_000).toISOString(),
+    endAt: new Date(time + 120_000).toISOString(),
+    customerLimit: 2,
+    holdDurationSeconds: 300,
+  },
+};
+
+describe('Deal pages', () => {
+  it('browses eligible cards with server-time countdown and excludes Draft payloads', async () => {
+    const listPublic = vi.fn(() =>
+      of({
+        serverTime: time,
+        data: {
+          items: [
+            { ...item.deal, status: 'Scheduled' },
+            { ...item.deal, id: 'hidden', title: 'Hidden draft' },
+          ],
+          page: 1,
+          pageSize: 12,
+          totalCount: 2,
+        },
+      }),
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'deals', component: PublicDeals }]),
+        { provide: DealApi, useValue: { listPublic } },
+      ],
+    });
+    const harness = await RouterTestingHarness.create('/deals');
+    expect(listPublic).toHaveBeenCalledWith(1, 12);
+    const text = harness.routeNativeElement?.textContent;
+    expect(text).toContain('Travel mug');
+    expect(text).toContain('50% off');
+    expect(text).toContain('Starts in 1m 5s');
+    expect(text).not.toContain('Hidden draft');
+  });
+
+  it('confirms scheduling and blocks duplicate submissions until the API responds', () => {
+    const response = new Subject<StaffDeal>();
+    const schedule = vi.fn(() => response);
+    TestBed.configureTestingModule({ providers: [{ provide: DealApi, useValue: { schedule } }] });
+    const fixture = TestBed.createComponent(ScheduleAction);
+    fixture.componentRef.setInput('item', item);
+    fixture.detectChanges();
+    const button = () => fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    button().click();
+    fixture.detectChanges();
+    expect(button().textContent).toContain('Confirm schedule');
+    const confirm = button();
+    expect(schedule).not.toHaveBeenCalled();
+    confirm.click();
+    confirm.click();
+    expect(schedule).toHaveBeenCalledExactlyOnceWith('sample');
+    const scheduled = vi.fn();
+    fixture.componentInstance.scheduled.subscribe(scheduled);
+    response.next({ ...item, deal: { ...item.deal, status: 'Scheduled' } });
+    response.complete();
+    fixture.detectChanges();
+    expect(scheduled).toHaveBeenCalledOnce();
+  });
+});

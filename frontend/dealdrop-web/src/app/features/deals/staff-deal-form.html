@@ -1,0 +1,128 @@
+<section class="deal-page" [attr.aria-busy]="loading() || pending()">
+  <a mat-button [routerLink]="id() ? ['/staff/deals', id()] : ['/staff/deals']"
+    >Cancel and go back</a
+  >
+  <header>
+    <div>
+      <h1>{{ id() ? 'Edit deal' : 'Create deal' }}</h1>
+      <p>Enter deal details and the local publication window.</p>
+    </div>
+  </header>
+  @if (loading()) {
+    <mat-spinner diameter="30" aria-label="Loading draft" />
+  } @else if (blocked()) {
+    <p class="notice" role="alert">{{ blocked() }}</p>
+  } @else {
+    <div class="editor">
+      <form class="panel form-grid" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <mat-form-field appearance="outline" class="wide">
+          <mat-label>Title</mat-label><input matInput formControlName="title" required /><mat-error
+            >Enter a title.</mat-error
+          >
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="wide">
+          <mat-label>Description</mat-label
+          ><textarea
+            matInput
+            formControlName="description"
+            rows="3"
+            maxlength="4000"
+            required
+          ></textarea>
+          <mat-error>Enter a description.</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="wide">
+          <mat-label>Image URL</mat-label
+          ><input matInput formControlName="imageUrl" type="url" maxlength="2048" required />
+          <mat-error>Enter an image URL.</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Original price</mat-label
+          ><input
+            matInput
+            formControlName="originalPrice"
+            type="number"
+            min=".01"
+            step=".01"
+            required
+          />
+          <mat-error>Enter the original price.</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Deal price</mat-label
+          ><input
+            matInput
+            formControlName="dealPrice"
+            type="number"
+            min=".01"
+            step=".01"
+            required
+          />
+          <mat-error>Enter the deal price.</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Currency</mat-label
+          ><input matInput formControlName="currency" maxlength="3" required />
+          <mat-error>Enter a three-letter code.</mat-error>
+        </mat-form-field>
+        @if (!id()) {
+          <mat-form-field appearance="outline">
+            <mat-label>Initial stock</mat-label
+            ><input matInput formControlName="totalStock" type="number" min="0" step="1" required />
+            <mat-error>Enter initial stock.</mat-error>
+          </mat-form-field>
+        }
+        <p class="wide">Times use your local time zone ({{ timeZone }}).</p>
+        <mat-form-field appearance="outline" floatLabel="always">
+          <mat-label>Go-live time</mat-label
+          ><input matInput formControlName="goLiveAt" type="datetime-local" required />
+          <mat-error>Enter a start date and time.</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline" floatLabel="always">
+          <mat-label>End time</mat-label
+          ><input matInput formControlName="endAt" type="datetime-local" required />
+          <mat-error>Enter an end date and time.</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Per-customer limit</mat-label
+          ><input
+            matInput
+            formControlName="customerLimit"
+            type="number"
+            min="1"
+            step="1"
+            required
+          />
+          <mat-error>Enter a quantity limit.</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Hold duration (seconds)</mat-label
+          ><input
+            matInput
+            formControlName="holdDurationSeconds"
+            type="number"
+            min="1"
+            step="1"
+            required
+          />
+          <mat-error>Enter a hold duration.</mat-error>
+        </mat-form-field>
+        @if (error()) {
+          <p class="error wide" role="alert">{{ error() }}</p>
+        }
+        <div class="actions wide">
+          <button mat-flat-button type="submit" [disabled]="pending()">
+            {{ id() ? 'Save changes' : 'Create draft' }}
+          </button>
+          @if (pending()) {
+            <mat-spinner diameter="22" aria-label="Saving deal" />
+          }
+        </div>
+      </form>
+      <aside class="panel preview">
+        <h2>Image preview</h2>
+        <app-deal-image [source]="preview()" />
+      </aside>
+    </div>
+  }
+</section>

@@ -1,0 +1,82 @@
+<section class="deal-page" [attr.aria-busy]="loading()">
+  <header>
+    <div>
+      <h1>Deal management</h1>
+      <p>
+        {{
+          user()?.role === 'Admin'
+            ? 'View and manage all staff deals.'
+            : 'View and manage the deals you own.'
+        }}
+      </p>
+    </div>
+    @if (user()?.isActive) {
+      <a mat-flat-button routerLink="/staff/deals/create">Create deal</a>
+    }
+  </header>
+  @if (message()) {
+    <p role="status">{{ message() }}</p>
+  }
+  @if (loading()) {
+    <mat-spinner diameter="30" aria-label="Loading staff deals" />
+  } @else if (error()) {
+    <div class="notice" role="alert">
+      <p>{{ error() }}</p>
+      <button mat-stroked-button type="button" (click)="refresh()">Try again</button>
+    </div>
+  } @else if (result(); as page) {
+    @for (item of page.items; track item.deal.id) {
+      <article class="panel deal-row">
+        <div class="row-title">
+          <h2>{{ item.deal.title }}</h2>
+          <app-deal-status [status]="item.deal.status" />
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>Prices</dt>
+            <dd class="price">
+              <strong>{{ item.deal.dealPrice | currency: item.deal.currency }}</strong>
+              <del>{{ item.deal.originalPrice | currency: item.deal.currency }}</del>
+            </dd>
+          </div>
+          <div>
+            <dt>Available / total</dt>
+            <dd>{{ item.inventory.availableStock }} / {{ item.inventory.totalStock }}</dd>
+          </div>
+          <div>
+            <dt>Starts</dt>
+            <dd>{{ item.deal.goLiveAt | date: 'medium' }}</dd>
+          </div>
+          <div>
+            <dt>Ends</dt>
+            <dd>{{ item.deal.endAt | date: 'medium' }}</dd>
+          </div>
+        </dl>
+        <div class="actions">
+          <a mat-button [routerLink]="['/staff/deals', item.deal.id]">View</a>
+          @if (actions(user(), item).edit) {
+            <a mat-stroked-button [routerLink]="['/staff/deals', item.deal.id, 'edit']">Edit</a>
+          }
+          @if (actions(user(), item).schedule) {
+            <app-schedule-deal [item]="item" (scheduled)="scheduled()" />
+          }
+        </div>
+      </article>
+    } @empty {
+      <div class="notice">
+        <h2>No deals on this page</h2>
+        <p>Create a deal or choose another page.</p>
+      </div>
+    }
+    @if (page.totalCount) {
+      <mat-paginator
+        [length]="page.totalCount"
+        [pageIndex]="page.page - 1"
+        [pageSize]="page.pageSize"
+        [pageSizeOptions]="[20, 40, 80]"
+        (page)="changePage($event)"
+        aria-label="Staff deals pagination"
+      />
+    }
+  }
+</section>

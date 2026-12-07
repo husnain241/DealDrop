@@ -5,19 +5,38 @@ import { placeholderRoute } from '../../shared/page-placeholder/page-placeholder
 export const staffRoutes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   placeholderRoute('dashboard', 'Dashboard'),
-  placeholderRoute('deals', 'Deal management'),
-  placeholderRoute('deals/create', 'Create deal'),
-  placeholderRoute('deals/:id/edit', 'Edit deal'),
+  {
+    path: 'deals',
+    title: 'Deal management | DealDrop',
+    loadComponent: () => import('../deals/staff-deal-list').then((m) => m.StaffDealList),
+  },
+  {
+    path: 'deals/create',
+    title: 'Create deal | DealDrop',
+    loadComponent: () => import('../deals/staff-deal-form').then((m) => m.StaffDealForm),
+  },
+  {
+    path: 'deals/:id/edit',
+    title: 'Edit deal | DealDrop',
+    loadComponent: () => import('../deals/staff-deal-form').then((m) => m.StaffDealForm),
+  },
+  {
+    path: 'deals/:id',
+    title: 'Deal details | DealDrop',
+    loadComponent: () => import('../deals/staff-deal-detail').then((m) => m.StaffDealDetail),
+  },
   placeholderRoute('reservations', 'Reservations'),
-  placeholderRoute('deals/:id/ledger', 'Stock ledger'),
+  {
+    path: 'deals/:id/ledger',
+    title: 'Stock ledger | DealDrop',
+    loadComponent: () => import('../deals/staff-ledger').then((m) => m.StaffLedger),
+  },
   placeholderRoute('deals/:id/reconciliation', 'Reconciliation'),
   { ...placeholderRoute('users', 'User management'), canActivate: [requireRole('Admin')] },
-  placeholderRoute(
-    'stock-ledger',
-    'Stock ledger',
-    'Stock ledger is not implemented yet. This view will use a selected deal.',
-    { url: '/staff/deals', label: 'Go to deal management' },
-  ),
+  placeholderRoute('stock-ledger', 'Stock ledger', 'Choose a deal to view its stock ledger.', {
+    url: '/staff/deals',
+    label: 'Go to deal management',
+  }),
   placeholderRoute(
     'reconciliation',
     'Reconciliation',
