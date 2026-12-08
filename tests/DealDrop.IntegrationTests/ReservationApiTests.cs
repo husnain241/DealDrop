@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using DealDrop.Application.Accounts;
 using DealDrop.Application.Deals;
+using DealDrop.Application.Payments;
 using DealDrop.Application.Reservations;
 using DealDrop.Domain.Common;
 using DealDrop.Domain.Deals;
@@ -16,16 +17,19 @@ using Microsoft.Extensions.DependencyInjection;
 namespace DealDrop.IntegrationTests;
 
 [Collection(AuthApiCollection.Name)]
-public sealed class ReservationApiTests(PostgreSqlFixture postgres) : IClassFixture<PostgreSqlFixture>, IAsyncLifetime
+public sealed partial class ReservationApiTests(PostgreSqlFixture postgres) : IClassFixture<PostgreSqlFixture>, IAsyncLifetime
 {
     private const string Reservations = "/api/v1/reservations";
     private const string Staff = "/api/v1/staff/reservations";
-    private readonly AuthApiFactory _api = new(postgres);
+    private readonly PostgreSqlFixture _postgres = postgres;
+    private readonly AuthApiFactory _api = new(postgres, services => services
+        .AddSingleton(_ => new PaymentProviderProbe())
+        .AddSingleton<IPaymentProvider>(provider => provider.GetRequiredService<PaymentProviderProbe>()));
     private readonly string _password = "Reservation test passphrase " + Guid.NewGuid().ToString("N");
 
     public async Task InitializeAsync()
     {
-        await postgres.ResetAccountsAsync();
+        await _postgres.ResetAccountsAsync();
         await using var scope = _api.Services.CreateAsyncScope();
         var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
         foreach (var role in new[] { BusinessRoles.Admin, BusinessRoles.DealManager, BusinessRoles.Customer })
@@ -106,7 +110,7 @@ public sealed class ReservationApiTests(PostgreSqlFixture postgres) : IClassFixt
         Assert.Null(history.Items[0].PreviousStatus);
         Assert.All(history.Items, item => Assert.Equal(customer.Id, item.ActorUserId));
         await AssertInventoryAsync(deal, 2, 2, 0, 0);
-        await using var db = postgres.CreateRuntimeContext();
+        await using var db = _postgres.CreateRuntimeContext();
         Assert.Equal(DealStatus.Live, (await db.Deals.SingleAsync()).Status);
     }
 
@@ -139,7 +143,7 @@ public sealed class ReservationApiTests(PostgreSqlFixture postgres) : IClassFixt
         await ProblemAsync(insufficient, 409, "INSUFFICIENT_STOCK");
         using var created = await ReserveAsync(browser, live, 1, "retry");
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-        await using var db = postgres.CreateRuntimeContext();
+        await using var db = _postgres.CreateRuntimeContext();
         Assert.Equal(1, await db.IdempotencyRecords.CountAsync());
     }
 
@@ -178,7 +182,7 @@ public sealed class ReservationApiTests(PostgreSqlFixture postgres) : IClassFixt
         using var independent = await ReserveAsync(otherBrowser, deal, 1, "same");
         Assert.Equal(HttpStatusCode.Created, independent.StatusCode);
         await AssertInventoryAsync(deal, 10, 7, 3, 0);
-        await using var db = postgres.CreateRuntimeContext();
+        await using var db = _postgres.CreateRuntimeContext();
         Assert.Equal(3, await db.IdempotencyRecords.CountAsync());
         Assert.Equal(2, await db.Reservations.CountAsync(item => item.CustomerId == customer.Id));
     }
@@ -218,7 +222,7 @@ public sealed class ReservationApiTests(PostgreSqlFixture postgres) : IClassFixt
             Assert.Equal(3, accepted);
             Assert.Equal(7, rejected);
             await AssertInventoryAsync(deal, 3, 0, 3, 0);
-            await using var db = postgres.CreateRuntimeContext();
+            await using var db = _postgres.CreateRuntimeContext();
             Assert.Equal(3, await db.Reservations.SumAsync(item => item.Quantity));
             Assert.Equal(3, await db.IdempotencyRecords.CountAsync());
             Assert.Equal(3, await db.ReservationStatusHistories.CountAsync());
@@ -243,7 +247,7 @@ public sealed class ReservationApiTests(PostgreSqlFixture postgres) : IClassFixt
         var held = await BodyAsync<HoldReceipt>(heldResponse, 201);
         using var pendingResponse = await ReserveAsync(otherBrowser, deal, 1, "pending");
         var pending = await BodyAsync<HoldReceipt>(pendingResponse, 201);
-        await using var db = postgres.CreateRuntimeContext();
+        await using var db = _postgres.CreateRuntimeContext();
         await db.Database.ExecuteSqlAsync($"UPDATE public.reservations SET expires_at = clock_timestamp() WHERE id = {held.Id}");
         await db.Database.ExecuteSqlAsync($"UPDATE public.reservations SET expires_at = clock_timestamp(), status = 'PaymentPending' WHERE id = {pending.Id}");
         var path = $"{Reservations}/{held.Id}";
@@ -273,7 +277,7 @@ public sealed class ReservationApiTests(PostgreSqlFixture postgres) : IClassFixt
         using var browser = await SignInAsync(customer.Email);
         using var result = await ReserveAsync(browser, deal, 1, "duplicate-expiry");
         var held = await BodyAsync<HoldReceipt>(result, 201);
-        await using var db = postgres.CreateRuntimeContext();
+        await using var db = _postgres.CreateRuntimeContext();
         await db.Database.ExecuteSqlAsync($"UPDATE public.reservations SET expires_at = clock_timestamp() WHERE id = {held.Id}");
 
         Assert.Equal(1, (await Task.WhenAll(ExpireAsync(1), ExpireAsync(1))).Sum());
@@ -292,7 +296,7 @@ public sealed class ReservationApiTests(PostgreSqlFixture postgres) : IClassFixt
         using var browser = await SignInAsync(customer.Email);
         using var result = await ReserveAsync(browser, deal, 1, "held");
         var reservation = await BodyAsync<HoldReceipt>(result, 201);
-        await using var db = postgres.CreateRuntimeContext();
+        await using var db = _postgres.CreateRuntimeContext();
         await db.Database.ExecuteSqlAsync($"UPDATE public.reservations SET expires_at = clock_timestamp() WHERE id = {reservation.Id}");
         using var expiredButUnreleased = await ReserveAsync(browser, deal, 1, "limit");
         await ProblemAsync(expiredButUnreleased, 409, "CUSTOMER_LIMIT_EXCEEDED");
@@ -330,7 +334,7 @@ public sealed class ReservationApiTests(PostgreSqlFixture postgres) : IClassFixt
         using var browser = await SignInAsync(customer.Email);
         using var result = await ReserveAsync(browser, deal, 1, "past-end");
         var held = await BodyAsync<HoldReceipt>(result, 201);
-        await using var db = postgres.CreateRuntimeContext();
+        await using var db = _postgres.CreateRuntimeContext();
         await db.Database.ExecuteSqlAsync($"UPDATE public.reservations SET expires_at = clock_timestamp() WHERE id = {held.Id}");
         await db.Database.ExecuteSqlAsync($"UPDATE public.deals SET end_at = clock_timestamp() WHERE id = {deal}");
         Assert.Equal(1, await ExpireAsync(100));
@@ -375,8 +379,8 @@ public sealed class ReservationApiTests(PostgreSqlFixture postgres) : IClassFixt
         var customer = await AccountAsync("customer", BusinessRoles.Customer);
         var deal = await DealAsync(owner.Id, 1);
         using var browser = await SignInAsync(customer.Email);
-        await using var holder = postgres.CreateRuntimeContext();
-        await using var observer = postgres.CreateRuntimeContext();
+        await using var holder = _postgres.CreateRuntimeContext();
+        await using var observer = _postgres.CreateRuntimeContext();
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         await using var transaction = await holder.Database.BeginTransactionAsync(deadline.Token);
         await holder.Deals.FromSql($"SELECT * FROM public.deals WHERE id = {deal} FOR UPDATE").SingleAsync(deadline.Token);
@@ -409,7 +413,7 @@ public sealed class ReservationApiTests(PostgreSqlFixture postgres) : IClassFixt
         var customer = await AccountAsync("customer", BusinessRoles.Customer);
         var deal = await DealAsync(owner.Id, 1);
         using var browser = await SignInAsync(customer.Email);
-        await using var migration = postgres.CreateMigrationContext();
+        await using var migration = _postgres.CreateMigrationContext();
         await migration.Database.ExecuteSqlRawAsync("""
             ALTER TABLE public.stock_ledger ADD CONSTRAINT ck_reserve_test_rollback
             CHECK (movement_type <> 'Reserve') NOT VALID
@@ -420,7 +424,7 @@ public sealed class ReservationApiTests(PostgreSqlFixture postgres) : IClassFixt
             Assert.Equal(HttpStatusCode.InternalServerError, rejected.StatusCode);
             Assert.DoesNotContain("ck_reserve_test_rollback", await rejected.Content.ReadAsStringAsync());
             await AssertInventoryAsync(deal, 1, 1, 0, 0);
-            await using var db = postgres.CreateRuntimeContext();
+            await using var db = _postgres.CreateRuntimeContext();
             Assert.Equal(0, await db.Reservations.CountAsync());
             Assert.Equal(0, await db.ReservationStatusHistories.CountAsync());
             Assert.Equal(0, await db.IdempotencyRecords.CountAsync());
@@ -474,7 +478,7 @@ public sealed class ReservationApiTests(PostgreSqlFixture postgres) : IClassFixt
             deal.Schedule(createdAt);
         }
         var (inventory, delta) = DealInventory.Initialize(deal.Id, stock, createdAt);
-        await using var db = postgres.CreateRuntimeContext();
+        await using var db = _postgres.CreateRuntimeContext();
         db.AddRange(deal, inventory, StockLedgerEntry.Create(Guid.NewGuid(), deal.Id, null, null, ActorType.System,
             StockMovementType.InitialStock, delta, "Initial fixture stock", createdAt));
         await db.SaveChangesAsync();
@@ -483,7 +487,7 @@ public sealed class ReservationApiTests(PostgreSqlFixture postgres) : IClassFixt
 
     private async Task<DateTimeOffset> NowAsync()
     {
-        await using var db = postgres.CreateRuntimeContext();
+        await using var db = _postgres.CreateRuntimeContext();
         return await db.Database.SqlQuery<DateTimeOffset>($"SELECT clock_timestamp() AS \"Value\"").SingleAsync();
     }
 
@@ -495,7 +499,7 @@ public sealed class ReservationApiTests(PostgreSqlFixture postgres) : IClassFixt
 
     private async Task AssertInventoryAsync(Guid dealId, int total, int available, int held, int sold)
     {
-        await using var db = postgres.CreateRuntimeContext();
+        await using var db = _postgres.CreateRuntimeContext();
         var inventory = await db.DealInventories.SingleAsync(item => item.DealId == dealId);
         Assert.Equal((total, available, held, sold),
             (inventory.TotalStock, inventory.AvailableStock, inventory.HeldStock, inventory.SoldStock));
