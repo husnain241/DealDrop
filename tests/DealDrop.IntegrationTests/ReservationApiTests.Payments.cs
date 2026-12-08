@@ -19,6 +19,33 @@ public sealed partial class ReservationApiTests
     private PaymentProviderProbe PaymentProvider => _api.Services.GetRequiredService<PaymentProviderProbe>();
 
     [Fact]
+    public async Task PaymentHistoryReturnsAnEmptyPageOnlyForTheReservationOwner()
+    {
+        var (browser, _, hold) = await PaymentHoldAsync();
+        using var customer = browser;
+        var outsider = await AccountAsync("outsider", BusinessRoles.Customer);
+        var manager = await AccountAsync("manager", BusinessRoles.DealManager);
+        using var other = await SignInAsync(outsider.Email);
+        using var staff = await SignInAsync(manager.Email);
+        using var anonymous = _api.CreateBrowser();
+        var path = PaymentPath(hold);
+
+        using var result = await customer.GetAsync(path);
+        var page = await BodyAsync<ReservationPage<PaymentDto>>(result, 200);
+        Assert.Empty(page.Items);
+        Assert.Equal((1, 20, 0), (page.Page, page.PageSize, page.TotalCount));
+
+        using var foreign = await other.GetAsync(path);
+        await ProblemAsync(foreign, 404, "RESOURCE_NOT_FOUND");
+        using var missing = await customer.GetAsync(PaymentPath(Guid.NewGuid()));
+        await ProblemAsync(missing, 404, "RESOURCE_NOT_FOUND");
+        using var staffRead = await staff.GetAsync(path);
+        await ProblemAsync(staffRead, 403, "FORBIDDEN");
+        using var noSession = await anonymous.GetAsync(path);
+        await ProblemAsync(noSession, 401, "UNAUTHENTICATED");
+    }
+
+    [Fact]
     public async Task PaymentApprovalUsesSnapshotAndConcealsOrdersAndAttemptsFromOtherAccounts()
     {
         var (browser, deal, hold) = await PaymentHoldAsync();
