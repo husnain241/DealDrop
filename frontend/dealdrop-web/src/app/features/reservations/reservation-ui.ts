@@ -1,6 +1,7 @@
 import { Component, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Observable, switchMap, timer } from 'rxjs';
+import { StatusBadge, StatusTone } from '../../shared/status-badge';
 import { Timed } from '../deals/deal-api';
 import { Reservation, ReservationStatus } from './reservation-api';
 import { nextHoldRefresh, statusLabel } from './reservation-rules';
@@ -34,31 +35,17 @@ export function refreshHeld<T>(
 
 @Component({
   selector: 'app-reservation-status',
-  template: '<span [class]="status().toLowerCase()">{{ label(status()) }}</span>',
-  styles: `
-    span {
-      display: inline-block;
-      border-radius: 1rem;
-      padding: 0.25rem 0.65rem;
-      font-size: 0.875rem;
-      font-weight: 650;
-      background: var(--mat-sys-surface-container-high);
-    }
-    .held {
-      background: var(--mat-sys-secondary-container);
-      color: var(--mat-sys-on-secondary-container);
-    }
-    .paymentpending {
-      background: #ffedce;
-      color: #66440b;
-    }
-    .confirmed {
-      background: #d9f4e6;
-      color: #145338;
-    }
-  `,
+  imports: [StatusBadge],
+  template: '<app-status-badge [tone]="tones[status()]">{{ label(status()) }}</app-status-badge>',
 })
 export class ReservationBadge {
   readonly status = input.required<ReservationStatus>();
+  protected readonly tones: Record<ReservationStatus, StatusTone> = {
+    Held: 'info',
+    PaymentPending: 'warning',
+    Confirmed: 'success',
+    Cancelled: 'neutral',
+    Expired: 'danger',
+  };
   protected readonly label = statusLabel;
 }

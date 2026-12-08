@@ -9,39 +9,44 @@
       <button mat-stroked-button type="button" (click)="refresh()">Try again</button>
     </div>
   } @else if (result(); as page) {
-    @for (entry of page.items; track entry.id) {
-      <article class="panel ledger-entry">
-        <header>
-          <h2>
-            {{ entry.movementType === 'InitialStock' ? 'Initial stock' : entry.movementType }}
-          </h2>
-          <time [attr.datetime]="entry.createdAt">{{ entry.createdAt | date: 'medium' }}</time>
-        </header>
-        <p>{{ entry.reason }}</p>
-        <dl class="facts">
-          <div>
-            <dt>Total change</dt>
-            <dd>{{ delta(entry.totalDelta) }}</dd>
-          </div>
-          <div>
-            <dt>Available change</dt>
-            <dd>{{ delta(entry.availableDelta) }}</dd>
-          </div>
-          <div>
-            <dt>Held change</dt>
-            <dd>{{ delta(entry.heldDelta) }}</dd>
-          </div>
-          <div>
-            <dt>Sold change</dt>
-            <dd>{{ delta(entry.soldDelta) }}</dd>
-          </div>
-          <div>
-            <dt>Actor</dt>
-            <dd>{{ entry.actorUserId ?? entry.actorType }}</dd>
-          </div>
-        </dl>
-      </article>
-    } @empty {
+    @if (page.items.length) {
+      <div class="table-region" role="region" aria-label="Scrollable stock ledger" tabindex="0">
+        <table aria-label="Stock movements">
+          <thead>
+            <tr>
+              <th scope="col">Movement</th>
+              <th scope="col">Recorded</th>
+              <th scope="col">Total change</th>
+              <th scope="col">Available change</th>
+              <th scope="col">Held change</th>
+              <th scope="col">Sold change</th>
+              <th scope="col">Reason</th>
+              <th scope="col">Actor</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (entry of page.items; track entry.id) {
+              <tr>
+                <th scope="row">
+                  {{ entry.movementType === 'InitialStock' ? 'Initial stock' : entry.movementType }}
+                </th>
+                <td>
+                  <time [attr.datetime]="entry.createdAt">{{
+                    entry.createdAt | date: 'medium'
+                  }}</time>
+                </td>
+                <td>{{ delta(entry.totalDelta) }}</td>
+                <td>{{ delta(entry.availableDelta) }}</td>
+                <td>{{ delta(entry.heldDelta) }}</td>
+                <td>{{ delta(entry.soldDelta) }}</td>
+                <td>{{ entry.reason }}</td>
+                <td>{{ entry.actorUserId ?? entry.actorType }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
       <p class="notice">No ledger entries on this page.</p>
     }
     @if (page.totalCount) {

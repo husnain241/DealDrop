@@ -66,6 +66,13 @@ describe('Deal pages', () => {
     expect(text).toContain('50% off');
     expect(text).toContain('Starts in 1m 5s');
     expect(text).not.toContain('Hidden draft');
+    const filter = harness.routeNativeElement!.querySelector('select')!;
+    filter.value = 'Live';
+    filter.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.textContent).toContain('Try another status or page.');
+    expect(harness.routeNativeElement?.textContent).not.toContain('Travel mug');
+    expect(listPublic).toHaveBeenCalledOnce();
   });
 
   it('confirms scheduling and blocks duplicate submissions until the API responds', () => {
@@ -78,8 +85,10 @@ describe('Deal pages', () => {
     const button = () => fixture.nativeElement.querySelector('button') as HTMLButtonElement;
     button().click();
     fixture.detectChanges();
-    expect(button().textContent).toContain('Confirm schedule');
-    const confirm = button();
+    const dialog = document.querySelector('[role="dialog"]')!;
+    const confirm = Array.from(dialog.querySelectorAll('button')).find(
+      (control) => control.textContent.trim() === 'Confirm schedule',
+    )!;
     expect(schedule).not.toHaveBeenCalled();
     confirm.click();
     confirm.click();

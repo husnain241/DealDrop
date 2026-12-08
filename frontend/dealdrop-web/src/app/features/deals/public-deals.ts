@@ -1,6 +1,6 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
@@ -21,6 +21,7 @@ import { Deal, DealApi, dealError } from './deal-api';
 import { DealImage } from './deal-image';
 import { countdownLabel, discount, refreshDelay } from './deal-rules';
 import { DealStatus } from './deal-status';
+import { CatalogSkeleton } from '../../shared/catalog-skeleton';
 import { ReservePanel } from '../reservations/reserve-panel';
 
 interface BrowseRequest {
@@ -43,6 +44,7 @@ interface BrowseView {
     MatButtonModule,
     MatPaginatorModule,
     MatProgressSpinnerModule,
+    CatalogSkeleton,
     DealImage,
     DealStatus,
     ReservePanel,
@@ -57,6 +59,12 @@ export class PublicDeals {
   protected readonly page = signal(1);
   protected readonly pageSize = signal(12);
   protected readonly view = signal<BrowseView | null>(null);
+  protected readonly statusFilter = signal('');
+  protected readonly visibleDeals = computed(() => {
+    const deals = this.view()?.deals ?? [];
+    const status = this.statusFilter();
+    return status && !this.id() ? deals.filter((deal) => deal.status === status) : deals;
+  });
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly now = signal(Date.now());

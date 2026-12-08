@@ -1,5 +1,20 @@
+@use '../../../design-tokens' as design;
+
 .catalog-heading {
   display: block;
+  padding: clamp(1.5rem, 5vw, 4rem);
+  border: 1px solid var(--dd-border);
+  border-inline-start: 3px solid var(--dd-brand);
+  border-radius: var(--dd-radius-lg);
+  background: var(--dd-surface);
+
+  h1 {
+    max-width: 14ch;
+    font-size: clamp(2rem, 6vw, 4.5rem);
+  }
+  p {
+    max-width: 48ch;
+  }
 }
 .catalog-grid {
   display: grid;
@@ -13,7 +28,19 @@
   min-width: 0;
   background: var(--mat-sys-surface);
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 1rem;
+  border-radius: var(--dd-radius-lg);
+  transition:
+    border-color var(--dd-motion),
+    box-shadow var(--dd-motion);
+}
+.catalog-grid .product-card {
+  grid-template-rows: auto 1fr;
+
+  &:hover,
+  &:focus-within {
+    border-color: var(--dd-outline);
+    box-shadow: var(--dd-shadow);
+  }
 }
 .product-body {
   display: grid;
@@ -37,15 +64,20 @@
   -webkit-line-clamp: 3;
   overflow: hidden;
 }
+.catalog-grid .product-body a {
+  align-self: end;
+  width: 100%;
+}
 .discount {
   font-weight: 700;
-  color: var(--mat-sys-primary);
+  color: var(--dd-gold);
   font-size: 0.875rem;
 }
 .price strong {
   font-size: 1.5rem;
 }
 .countdown {
+  color: var(--dd-gold);
   font-variant-numeric: tabular-nums;
   font-weight: 650;
 }
@@ -60,8 +92,19 @@
   padding-top: 0.75rem;
   border-top: 1px solid var(--mat-sys-outline-variant);
 }
-@media (max-width: 42rem) {
+@media (max-width: design.$compact) {
   .deal-detail .product-card {
     grid-template-columns: 1fr;
   }
+}
+
+.deal-detail app-deal-image {
+  width: 100%;
+  align-self: center;
+}
+.deal-detail .product-body {
+  padding: clamp(1.25rem, 3vw, 2.25rem);
+}
+.deal-detail .price strong {
+  font-size: clamp(1.5rem, 3vw, 2rem);
 }

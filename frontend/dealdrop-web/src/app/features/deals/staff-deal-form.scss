@@ -1,3 +1,5 @@
+@use '../../../design-tokens' as design;
+
 .editor {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
@@ -19,12 +21,12 @@
 .preview app-deal-image {
   border-radius: 0.6rem;
 }
-@media (max-width: 60rem) {
+@media (max-width: design.$editor) {
   .editor {
     grid-template-columns: 1fr;
   }
 }
-@media (max-width: 34rem) {
+@media (max-width: design.$compact) {
   .form-grid {
     grid-template-columns: 1fr;
   }

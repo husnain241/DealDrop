@@ -151,7 +151,7 @@ describe('Checkout page', () => {
       'View order',
     );
     expect(publicDeal).toHaveBeenCalledTimes(2);
-    expect(button(root, 'Pay now')).toBeUndefined();
+    expect(button(root, 'Submit test payment')).toBeUndefined();
   });
 
   it('allows a fresh key after a definitive decline while keeping the original countdown', () => {
@@ -178,7 +178,7 @@ describe('Checkout page', () => {
     const { root, fixture, pay, get, getPayment, update } = setupCheckout(pending, payment);
     expect(root.textContent).toContain('Payment pending');
     expect(root.querySelector('.hold-clock')).toBeNull();
-    expect(button(root, 'Pay now')).toBeUndefined();
+    expect(button(root, 'Submit test payment')).toBeUndefined();
     expect(getPayment).toHaveBeenCalledWith(payment.id);
     await vi.advanceTimersByTimeAsync(3000);
     expect(getPayment).toHaveBeenCalledTimes(2);
@@ -195,13 +195,13 @@ describe('Checkout page', () => {
   it('refreshes the hold when it reaches zero and removes the payment form on Expired', async () => {
     vi.useFakeTimers();
     const { root, fixture, get, update } = setupCheckout();
-    expect(button(root, 'Pay now')).toBeDefined();
+    expect(button(root, 'Submit test payment')).toBeDefined();
     update({ ...held, status: 'Expired' });
     await vi.advanceTimersByTimeAsync(20_000);
     fixture.detectChanges();
     expect(get).toHaveBeenCalledTimes(2);
     expect(root.textContent).toContain('Expired');
-    expect(button(root, 'Pay now')).toBeUndefined();
+    expect(button(root, 'Submit test payment')).toBeUndefined();
   });
 });
 

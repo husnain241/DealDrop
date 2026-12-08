@@ -1,17 +1,23 @@
 import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatMenuModule } from '@angular/material/menu';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { authError } from './auth-errors';
 import { AuthService } from './auth.service';
 
 @Component({
   selector: 'app-account-actions',
-  imports: [MatButtonModule, RouterLink, RouterLinkActive],
+  imports: [MatButtonModule, MatMenuModule, RouterLink, RouterLinkActive],
   template: `
-    <a routerLink="/account" routerLinkActive="active" ariaCurrentWhenActive="page">Account</a>
-    <button mat-button type="button" [disabled]="pending()" (click)="logout()">
-      {{ pending() ? 'Logging out…' : 'Log out' }}
-    </button>
+    <button mat-stroked-button type="button" [matMenuTriggerFor]="accountMenu">Account</button>
+    <mat-menu #accountMenu="matMenu">
+      <a mat-menu-item routerLink="/account" routerLinkActive="active" ariaCurrentWhenActive="page"
+        >Account settings</a
+      >
+      <button mat-menu-item type="button" [disabled]="pending()" (click)="logout()">
+        {{ pending() ? 'Logging out…' : 'Log out' }}
+      </button>
+    </mat-menu>
     @if (error()) {
       <span class="logout-error" role="alert">{{ error() }}</span>
     }

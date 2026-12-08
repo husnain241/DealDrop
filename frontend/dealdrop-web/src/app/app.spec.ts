@@ -59,7 +59,9 @@ describe('DealDrop routing and navigation', () => {
 
     expect(checkSession).toHaveBeenCalled();
     expect(router.url).toBe('/deals');
-    expect(fixture.nativeElement.querySelector('main h1').textContent).toBe('Deals');
+    expect(fixture.nativeElement.querySelector('main h1').textContent).toBe(
+      'Flash deals on DealDrop',
+    );
     expect(fixture.nativeElement.querySelector('nav a[href="/login"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('nav a[href="/my-reservations"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('nav a[href="/my-orders"]')).toBeNull();
@@ -85,7 +87,14 @@ describe('DealDrop routing and navigation', () => {
     expect(harness.routeNativeElement?.querySelector('main h1')?.textContent).toBe(
       'Reservation details',
     );
-    expect(harness.routeNativeElement?.querySelector('nav a[href="/account"]')).toBeTruthy();
+    const accountMenu = harness.routeNativeElement?.querySelector<HTMLButtonElement>(
+      'app-account-actions button',
+    );
+    accountMenu?.click();
+    harness.detectChanges();
+    expect(accountMenu?.getAttribute('aria-expanded')).toBe('true');
+    expect(document.querySelector('[role="menu"] a[href="/account"]')).toBeTruthy();
+    expect(document.querySelector('[role="menu"]')?.textContent).toContain('Log out');
     expect(harness.routeNativeElement?.querySelector('nav a[href="/my-orders"]')).toBeTruthy();
     expect(harness.routeNativeElement?.querySelector('nav a[href="/login"]')).toBeNull();
     user.set(null);
@@ -99,6 +108,13 @@ describe('DealDrop routing and navigation', () => {
     expect(TestBed.inject(Router).url).toBe('/staff/dashboard');
     expect(harness.routeNativeElement?.querySelector('nav a[href="/staff/users"]')).toBeNull();
     expect(harness.routeNativeElement?.querySelector('nav a[href="/staff/deals"]')).toBeTruthy();
+    const toggle = harness.routeNativeElement!.querySelector<HTMLButtonElement>('.staff-toggle')!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    toggle.click();
+    harness.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const navigation = harness.routeNativeElement!.querySelector('#staff-navigation');
+    expect(navigation?.classList.contains('expanded')).toBe(true);
     await harness.navigateByUrl('/my-orders');
     expect(TestBed.inject(Router).url).toBe('/staff/dashboard');
   });

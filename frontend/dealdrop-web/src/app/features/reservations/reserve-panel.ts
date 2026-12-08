@@ -41,7 +41,19 @@ import { canReserve, quantityLimit } from './reservation-rules';
           <p role="status">Creating your hold…</p>
         } @else if (deal(); as item) {
           @if (item.status !== 'Live' || max() < 1) {
-            <p>This deal is currently unavailable for reservations.</p>
+            <p>
+              @switch (item.status) {
+                @case ('Scheduled') {
+                  Reservations open when the deal goes live.
+                }
+                @case ('SoldOut') {
+                  All available units are currently held or sold.
+                }
+                @default {
+                  This deal is currently unavailable for reservations.
+                }
+              }
+            </p>
           } @else if (!user() && auth.state().status !== 'loading') {
             <a
               mat-flat-button

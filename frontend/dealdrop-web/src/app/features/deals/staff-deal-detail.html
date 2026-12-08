@@ -65,56 +65,60 @@
             >Stock ledger</a
           >
         </header>
-        <dl class="facts">
-          <div>
-            <dt>Total stock</dt>
-            <dd>{{ stock.totalStock }}</dd>
-          </div>
-          <div>
-            <dt>Available stock</dt>
-            <dd>{{ stock.availableStock }}</dd>
-          </div>
-          <div>
-            <dt>Held stock</dt>
-            <dd>{{ stock.heldStock }}</dd>
-          </div>
-          <div>
-            <dt>Sold stock</dt>
-            <dd>{{ stock.soldStock }}</dd>
-          </div>
-        </dl>
+        <app-inventory-summary [stock]="stock" />
         @if (allowed.adjust) {
-          <form [formGroup]="adjustment" (ngSubmit)="adjust()" novalidate>
-            <h3>Adjust stock</h3>
-            <mat-form-field appearance="outline">
-              <mat-label>Quantity change</mat-label>
-              <input matInput type="number" step="1" formControlName="quantityDelta" required />
-              <mat-hint
-                >Use a positive number to add stock or a negative number to remove it.</mat-hint
-              >
-              <mat-error>Enter a whole-number change.</mat-error>
-            </mat-form-field>
-            <mat-form-field appearance="outline">
-              <mat-label>Reason</mat-label
-              ><textarea
-                matInput
-                formControlName="reason"
-                rows="2"
-                maxlength="500"
-                required
-              ></textarea>
-              <mat-error>Enter a reason of up to 500 characters.</mat-error>
-            </mat-form-field>
-            @if (adjustmentProblem()) {
-              <p role="alert" class="error">{{ adjustmentProblem() }}</p>
-            }
-            <div class="actions">
-              <button mat-flat-button type="submit" [disabled]="pending()">Apply adjustment</button>
-              @if (pending()) {
-                <mat-spinner diameter="22" aria-label="Adjusting stock" />
-              }
-            </div>
-          </form>
+          <button mat-stroked-button type="button" (click)="openAdjustment(adjustmentDialog)">
+            Adjust stock
+          </button>
+          <ng-template #adjustmentDialog>
+            <h2 mat-dialog-title>Adjust stock</h2>
+            <form [formGroup]="adjustment" (ngSubmit)="adjust()" novalidate>
+              <mat-dialog-content>
+                <div class="adjustment-fields">
+                  <mat-form-field appearance="outline">
+                    <mat-label>Quantity change</mat-label>
+                    <input
+                      matInput
+                      type="number"
+                      step="1"
+                      formControlName="quantityDelta"
+                      required
+                    />
+                    <mat-hint
+                      >Use a positive number to add stock or a negative number to remove
+                      it.</mat-hint
+                    >
+                    <mat-error>Enter a whole-number change.</mat-error>
+                  </mat-form-field>
+                  <mat-form-field appearance="outline">
+                    <mat-label>Reason</mat-label
+                    ><textarea
+                      matInput
+                      formControlName="reason"
+                      rows="2"
+                      maxlength="500"
+                      required
+                    ></textarea>
+                    <mat-error>Enter a reason of up to 500 characters.</mat-error>
+                  </mat-form-field>
+                  @if (adjustmentProblem()) {
+                    <p role="alert" class="error">{{ adjustmentProblem() }}</p>
+                  }
+                </div>
+              </mat-dialog-content>
+              <mat-dialog-actions align="end">
+                <button mat-button mat-dialog-close type="button" [disabled]="pending()">
+                  Cancel
+                </button>
+                <button mat-flat-button type="submit" [disabled]="pending()">
+                  Apply adjustment
+                </button>
+                @if (pending()) {
+                  <mat-spinner diameter="22" aria-label="Adjusting stock" />
+                }
+              </mat-dialog-actions>
+            </form>
+          </ng-template>
         }
       </section>
     }

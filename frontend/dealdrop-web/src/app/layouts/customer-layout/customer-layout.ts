@@ -7,9 +7,14 @@ import { AuthService } from '../../features/auth/auth.service';
   selector: 'app-customer-layout',
   imports: [RouterLink, RouterLinkActive, RouterOutlet, AccountActions],
   template: `
+    <a class="skip-link" href="#main-content" (click)="$event.preventDefault(); mainContent.focus()"
+      >Skip to content</a
+    >
     <header class="customer-header">
       <div class="site-width customer-bar">
-        <a class="brand" routerLink="/deals">DealDrop</a>
+        <a class="brand" routerLink="/deals"
+          ><span class="brand-mark" aria-hidden="true">&#9889;</span>DealDrop</a
+        >
         <nav aria-label="Main navigation">
           @if (auth.user(); as user) {
             @if (user.role === 'Customer') {
@@ -49,7 +54,7 @@ import { AuthService } from '../../features/auth/auth.service';
       </div>
     </header>
 
-    <main class="site-width customer-content">
+    <main #mainContent id="main-content" tabindex="-1" class="site-width customer-content">
       <router-outlet />
     </main>
 

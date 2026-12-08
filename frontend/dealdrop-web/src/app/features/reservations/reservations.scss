@@ -8,6 +8,7 @@
   font-size: 0.86em;
 }
 .countdown {
+  color: var(--dd-gold);
   font-variant-numeric: tabular-nums;
   font-weight: 650;
 }
@@ -19,4 +20,15 @@
 }
 .timeline-row p {
   overflow-wrap: anywhere;
+}
+
+.reservation-card > .actions {
+  border-block-start: 1px solid var(--dd-border);
+  padding-block-start: 0.65rem;
+}
+.reservation-card > header {
+  align-items: center;
+}
+.timeline-row:last-child {
+  border-block-end: 0;
 }

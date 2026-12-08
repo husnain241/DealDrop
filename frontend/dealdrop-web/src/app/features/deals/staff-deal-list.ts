@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
@@ -27,18 +27,15 @@ import { ScheduleAction } from './schedule-action';
   templateUrl: './staff-deal-list.html',
   styleUrls: ['./deal-ui.scss'],
   styles: `
-    .deal-row {
-      display: grid;
-      gap: 0.85rem;
-    }
-    .row-title {
-      display: flex;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-    h2 {
+    th[scope='row'] {
+      min-width: 10rem;
       overflow-wrap: anywhere;
+    }
+    td:last-child {
+      min-width: 11rem;
+    }
+    small {
+      color: var(--dd-secondary);
     }
   `,
 })
@@ -47,6 +44,15 @@ export class StaffDealList {
   protected readonly user = inject(AuthService).user;
   protected readonly actions = staffActions;
   protected readonly result = signal<Page<StaffDeal> | null>(null);
+  protected readonly query = signal('');
+  protected readonly statusFilter = signal('');
+  protected readonly visibleDeals = computed(() => {
+    const query = this.query().trim().toLowerCase();
+    const status = this.statusFilter();
+    return (this.result()?.items ?? []).filter(
+      ({ deal }) => (!status || deal.status === status) && deal.title.toLowerCase().includes(query),
+    );
+  });
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly message = signal('');

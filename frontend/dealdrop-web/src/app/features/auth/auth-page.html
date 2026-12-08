@@ -1,5 +1,13 @@
 <section class="page-panel auth-panel" aria-labelledby="auth-title">
+  <span class="brand-mark" aria-hidden="true">&#9889;</span>
   <h1 id="auth-title">{{ registration ? 'Create an account' : 'Log in' }}</h1>
+  <p>
+    {{
+      registration
+        ? 'Create a DealDrop account to reserve live deals.'
+        : 'Sign in to your DealDrop account.'
+    }}
+  </p>
   @if (registered) {
     <p class="notice" role="status">Your account is ready. Log in to continue.</p>
   }

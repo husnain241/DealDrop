@@ -1,3 +1,5 @@
+@use '../../../design-tokens' as design;
+
 .checkout-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
@@ -30,8 +32,24 @@
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 45rem) {
+@media (max-width: design.$navigation) {
   .checkout-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.checkout-panel header {
+  width: 100%;
+}
+.checkout-total {
+  font-size: 1.35rem;
+}
+.hold-clock {
+  color: var(--dd-gold);
+}
+.checkout-grid article:last-child {
+  border-block-start: 2px solid var(--dd-brand);
+}
+.order-heading {
+  align-items: center;
 }

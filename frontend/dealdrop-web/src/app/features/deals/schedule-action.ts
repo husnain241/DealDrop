@@ -1,59 +1,36 @@
 import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, inject, input, output, signal, TemplateRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { finalize } from 'rxjs';
 import { DealApi, StaffDeal, dealError } from './deal-api';
 
 @Component({
   selector: 'app-schedule-deal',
-  imports: [DatePipe, MatButtonModule],
+  imports: [DatePipe, MatButtonModule, MatDialogModule],
   template: `
-    @if (confirming()) {
-      <div class="confirmation">
+    <button mat-stroked-button type="button" (click)="open(confirmation)">Schedule</button>
+    <ng-template #confirmation>
+      <h2 mat-dialog-title>Schedule deal</h2>
+      <mat-dialog-content>
         <p>
           Publish this deal with a start of {{ item().deal.goLiveAt | date: 'medium' }} and an end
           of {{ item().deal.endAt | date: 'medium' }}? Deal details will be locked after scheduling.
         </p>
-        <div class="buttons">
-          <button mat-flat-button type="button" (click)="schedule()" [disabled]="pending()">
-            {{ pending() ? 'Scheduling…' : 'Confirm schedule' }}
-          </button>
-          <button mat-button type="button" (click)="confirming.set(false)" [disabled]="pending()">
-            Cancel
-          </button>
-        </div>
-      </div>
-    } @else {
-      <button mat-stroked-button type="button" (click)="open()">Schedule</button>
-    }
-    @if (error()) {
-      <p class="error" role="alert">{{ error() }}</p>
-    }
+        @if (error()) {
+          <p class="error" role="alert">{{ error() }}</p>
+        }
+      </mat-dialog-content>
+      <mat-dialog-actions align="end">
+        <button mat-button mat-dialog-close type="button" [disabled]="pending()">Cancel</button>
+        <button mat-flat-button type="button" (click)="schedule()" [disabled]="pending()">
+          {{ pending() ? 'Scheduling...' : 'Confirm schedule' }}
+        </button>
+      </mat-dialog-actions>
+    </ng-template>
   `,
-  styles: `
-    :host {
-      display: grid;
-      gap: 0.5rem;
-    }
-    .confirmation {
-      padding: 0.85rem;
-      border-radius: 0.75rem;
-      background: var(--mat-sys-surface-container);
-    }
-    p {
-      margin: 0;
-    }
-    .buttons {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-top: 0.65rem;
-    }
-    .error {
-      color: var(--mat-sys-error);
-    }
-  `,
+  styles: '.error { color: var(--dd-error); }',
 })
 export class ScheduleAction {
   readonly item = input.required<StaffDeal>();
@@ -61,27 +38,45 @@ export class ScheduleAction {
   private readonly api = inject(DealApi);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly pending = signal(false);
-  protected readonly confirming = signal(false);
+  private readonly dialog = inject(MatDialog);
+  private confirmation?: MatDialogRef<unknown>;
   protected readonly error = signal('');
 
-  protected open(): void {
+  constructor() {
+    this.destroyRef.onDestroy(() => this.confirmation?.close());
+  }
+
+  protected open(template: TemplateRef<unknown>): void {
+    if (this.confirmation) return;
     this.error.set('');
-    this.confirming.set(true);
+    const dialog = this.dialog.open(template, { width: '34rem' });
+    this.confirmation = dialog;
+    dialog
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.confirmation = undefined;
+      });
   }
 
   protected schedule(): void {
-    if (this.pending() || !this.confirming() || this.item().deal.status !== 'Draft') return;
+    const dialog = this.confirmation;
+    if (this.pending() || !dialog || this.item().deal.status !== 'Draft') return;
+    dialog.disableClose = true;
     this.pending.set(true);
     this.error.set('');
     this.api
       .schedule(this.item().deal.id)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.pending.set(false)),
+        finalize(() => {
+          this.pending.set(false);
+          dialog.disableClose = false;
+        }),
       )
       .subscribe({
         next: (result) => {
-          this.confirming.set(false);
+          dialog.close();
           this.scheduled.emit(result);
         },
         error: (error: unknown) => this.error.set(dealError(error)),
