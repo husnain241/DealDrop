@@ -352,7 +352,7 @@ public sealed partial class ReservationApiTests(PostgreSqlFixture postgres) : IC
         using var browser = await SignInAsync(customer.Email);
         await using var scope = _api.Services.CreateAsyncScope();
         var processor = scope.ServiceProvider.GetRequiredService<IDealLifecycleProcessor>();
-        var lifecycle = processor.ProcessDueAsync(CancellationToken.None);
+        var lifecycle = processor.ProcessDueAsync(100, CancellationToken.None);
         var reserve = ReserveAsync(browser, deal, 1, "race");
         var adjust = adminBrowser.SendAsync(HttpMethod.Post, $"/api/v1/staff/deals/{deal}/stock-adjustments",
             new StockAdjustmentInput(-1, "Stock count"));

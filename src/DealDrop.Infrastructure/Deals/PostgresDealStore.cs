@@ -11,8 +11,6 @@ namespace DealDrop.Infrastructure.Deals;
 internal sealed partial class PostgresDealStore(DealDropDbContext database, ILogger<PostgresDealStore> logger)
     : IDealStore, IDealLifecycleProcessor
 {
-    private const int LifecycleBatchSize = 100;
-
     public async Task<DealPage<DealSnapshot>> ListAsync(DealPaging paging, DealActor? actor,
         CancellationToken cancellationToken)
     {
@@ -121,8 +119,10 @@ internal sealed partial class PostgresDealStore(DealDropDbContext database, ILog
         return result;
     }
 
-    public async Task<int> ProcessDueAsync(CancellationToken cancellationToken)
+    public async Task<int> ProcessDueAsync(int batchSize, CancellationToken cancellationToken)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(batchSize, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(batchSize, 1000);
         var cutoff = await database.DatabaseTimeAsync(cancellationToken);
         var candidates = await (from deal in database.Deals.AsNoTracking()
                                 join inventory in database.DealInventories.AsNoTracking()
@@ -133,7 +133,7 @@ internal sealed partial class PostgresDealStore(DealDropDbContext database, ILog
                                        (deal.Status == DealStatus.Live && inventory.AvailableStock == 0) ||
                                        (deal.Status == DealStatus.SoldOut && inventory.AvailableStock > 0))
                                 orderby deal.EndAt, deal.Id
-                                select deal.Id).Take(LifecycleBatchSize).ToListAsync(cancellationToken);
+                                select deal.Id).Take(batchSize).ToListAsync(cancellationToken);
 
         var changed = 0;
         foreach (var id in candidates)
@@ -154,7 +154,7 @@ internal sealed partial class PostgresDealStore(DealDropDbContext database, ILog
             if (status is not null)
             {
                 changed++;
-                logger.LogInformation("Lifecycle processed deal {DealId} to status {DealStatus}", id, status);
+                logger.LogDebug("Lifecycle processed deal {DealId} to status {DealStatus}", id, status);
             }
         }
 

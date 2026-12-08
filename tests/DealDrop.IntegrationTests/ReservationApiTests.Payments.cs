@@ -275,6 +275,70 @@ public sealed partial class ReservationApiTests
     }
 
     [Fact]
+    public async Task ProviderOutageAndCancelledReconciliationRecoverWithoutResubmittingAnApprovedCharge()
+    {
+        var (browser, deal, hold) = await PaymentHoldAsync();
+        using var customer = browser;
+        PaymentProvider.Respond = (_, _) => Task.FromResult<ChargeResult?>(null);
+        using var response = await PayAsync(customer, hold, ApprovedCard, "restart-after-outage");
+        var pending = await BodyAsync<PaymentDto>(response, 202);
+        var submission = Assert.Single(PaymentProvider.Submissions);
+        await ReachHoldDeadlineAsync(hold);
+        PaymentProvider.LookUp = (_, _) => Task.FromResult(default(ChargeLookup));
+        var warnings = new List<Guid>();
+        await MakePaymentDueAsync();
+        Assert.Equal(0, await ReconcileAsync(reportOverdue: (id, _, _) => warnings.Add(id)));
+        Assert.Empty(warnings);
+        await using var db = _postgres.CreateRuntimeContext();
+        await db.Database.ExecuteSqlAsync($"""
+            UPDATE public.payment_attempts SET created_at = created_at - interval '2 minutes',
+                updated_at = updated_at - interval '2 minutes' WHERE id = {pending.Id}
+            """);
+        await MakePaymentDueAsync();
+        Assert.Equal(0, await ReconcileAsync(reportOverdue: (id, _, _) => warnings.Add(id)));
+        await MakePaymentDueAsync();
+        Assert.Equal(0, await ReconcileAsync(reportOverdue: (id, _, _) => warnings.Add(id)));
+        Assert.Equal(pending.Id, Assert.Single(warnings));
+        Assert.Equal(0, await ExpireAsync(100));
+        await AssertInventoryAsync(deal, 1, 0, 1, 0);
+        Assert.Empty(await db.Orders.ToListAsync());
+
+        var charge = PaymentProvider.Record(submission.Key, "Approved");
+        var lookupStarted = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        PaymentProvider.LookUp = async (key, token) =>
+        {
+            lookupStarted.TrySetResult(key);
+            await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            return new(false, charge);
+        };
+        await MakePaymentDueAsync();
+        using var shutdown = new CancellationTokenSource();
+        var interrupted = ReconcileAsync(shutdown.Token);
+        try
+        {
+            Assert.Equal(submission.Key, await lookupStarted.Task.WaitAsync(TimeSpan.FromSeconds(15)));
+            Assert.NotNull(await db.Deals.FromSql($"SELECT * FROM public.deals WHERE id = {deal} FOR UPDATE SKIP LOCKED")
+                .AsNoTracking().SingleOrDefaultAsync());
+        }
+        finally
+        {
+            await shutdown.CancelAsync();
+        }
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await interrupted);
+        Assert.Equal(PaymentStatus.Pending, (await db.PaymentAttempts.SingleAsync()).Status);
+        Assert.Empty(await db.Orders.ToListAsync());
+        await AssertInventoryAsync(deal, 1, 0, 1, 0);
+
+        PaymentProvider.LookUp = null;
+        await MakePaymentDueAsync();
+        Assert.Equal(1, await ReconcileAsync());
+        Assert.Single(PaymentProvider.Submissions);
+        Assert.Single(await db.Orders.ToListAsync());
+        Assert.Equal(new[] { "Held", "PaymentPending", "Confirmed" }, await PaymentHistoryAsync(customer, hold));
+        await AssertInventoryAsync(deal, 1, 0, 0, 1);
+    }
+
+    [Fact]
     public async Task CrashBeforeProviderSubmissionRecoversWithTheSameSafeRequestAndKey()
     {
         var (browser, deal, hold) = await PaymentHoldAsync();
@@ -351,10 +415,12 @@ public sealed partial class ReservationApiTests
             """);
     }
 
-    private async Task<int> ReconcileAsync()
+    private async Task<int> ReconcileAsync(CancellationToken cancellationToken = default,
+        Action<Guid, int, TimeSpan>? reportOverdue = null)
     {
         await using var scope = _api.Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<PaymentReconciliation>().ProcessDueAsync(_ => { }, CancellationToken.None);
+        return await scope.ServiceProvider.GetRequiredService<PaymentReconciliation>()
+            .ProcessDueAsync(reportOverdue ?? ((_, _, _) => { }), cancellationToken);
     }
 
     private static async Task<string[]> PaymentHistoryAsync(TestBrowser customer, Guid hold)
@@ -374,6 +440,7 @@ public sealed partial class ReservationApiTests
         internal ConcurrentQueue<ProviderPayment> Submissions { get; } = new();
         internal ConcurrentDictionary<string, ChargeResult> Charges { get; } = new();
         internal Func<ProviderPayment, CancellationToken, Task<ChargeResult?>>? Respond { get; set; }
+        internal Func<string, CancellationToken, Task<ChargeLookup>>? LookUp { get; set; }
 
         internal ChargeResult Record(string key, string status) =>
             Charges.AddOrUpdate(key, _ => new(Guid.NewGuid(), status), (_, charge) => charge with { Status = status });
@@ -386,6 +453,7 @@ public sealed partial class ReservationApiTests
         }
 
         public Task<ChargeLookup> LookupAsync(string key, CancellationToken cancellationToken) =>
+            LookUp?.Invoke(key, cancellationToken) ??
             Task.FromResult(Charges.TryGetValue(key, out var result) ? new ChargeLookup(false, result) : new(true, null));
     }
 }

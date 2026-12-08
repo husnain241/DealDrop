@@ -141,7 +141,7 @@ internal sealed class PostgresPaymentStore(DealDropDbContext database, IOptions<
             .Select(attempt => attempt.Id).Take(options.Value.BatchSize).ToListAsync(cancellationToken);
     }
 
-    public Task<ProviderPayment?> LeaseAsync(Guid attemptId, CancellationToken cancellationToken) =>
+    public Task<PaymentReconciliationLease?> LeaseAsync(Guid attemptId, CancellationToken cancellationToken) =>
         database.InTransactionAsync(logger, async () =>
         {
             var locked = await LockAttemptAsync(attemptId, skipLocked: true, cancellationToken);
@@ -158,6 +158,7 @@ internal sealed class PostgresPaymentStore(DealDropDbContext database, IOptions<
 
             var settings = options.Value;
             var delay = Math.Min(settings.MaxBackoffSeconds, settings.PollSeconds * (1 << Math.Min(attempt.ReconciliationAttempts, 12)));
+            var previouslyPendingFor = attempt.UpdatedAt - attempt.CreatedAt;
             // Leave time for a lookup and optional resubmission before another worker can lease the attempt.
             var next = now.AddSeconds(delay + 2 * settings.TimeoutSeconds);
             if (attempt.ReconciliationAttempts < int.MaxValue)
@@ -168,7 +169,8 @@ internal sealed class PostgresPaymentStore(DealDropDbContext database, IOptions<
             {
                 attempt.RecordTimeout(now, next);
             }
-            return ToProviderPayment(attempt);
+            return new PaymentReconciliationLease(ToProviderPayment(attempt), attempt.ReconciliationAttempts,
+                now - attempt.CreatedAt, previouslyPendingFor);
         }, cancellationToken);
 
     public async Task<PaymentDto> GetPaymentAsync(Guid id, Guid customerId, CancellationToken cancellationToken) =>

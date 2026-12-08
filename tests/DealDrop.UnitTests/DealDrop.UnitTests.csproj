@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/DealDrop.Domain/DealDrop.Domain.csproj" />
     <ProjectReference Include="../../src/DealDrop.Application/DealDrop.Application.csproj" />
+    <ProjectReference Include="../../src/DealDrop.Worker/DealDrop.Worker.csproj" />
   </ItemGroup>
 
 </Project>

@@ -22,6 +22,8 @@ public sealed record ChargeRequest(Guid ReservationId, decimal Amount, string Cu
 public sealed record ChargeResult(Guid Id, string Status);
 public readonly record struct ChargeLookup(bool Missing, ChargeResult? Charge);
 public sealed record ProviderPayment(Guid AttemptId, string Key, ChargeRequest Request);
+public sealed record PaymentReconciliationLease(ProviderPayment Payment, int AttemptCount,
+    TimeSpan PendingFor, TimeSpan PreviouslyPendingFor);
 public sealed record PaymentClaim(Guid AttemptId, ProviderPayment? Submission, PaymentReceipt? Replay);
 
 public sealed class PaymentOptions
@@ -52,7 +54,7 @@ public interface IPaymentStore
     Task<PaymentReceipt> PublishAsync(ActiveSession actor, string key, bool uncertain, string traceId, CancellationToken cancellationToken);
     Task<bool> FinalizeAsync(Guid attemptId, ChargeResult charge, CancellationToken cancellationToken);
     Task<IReadOnlyList<Guid>> FindDueAsync(CancellationToken cancellationToken);
-    Task<ProviderPayment?> LeaseAsync(Guid attemptId, CancellationToken cancellationToken);
+    Task<PaymentReconciliationLease?> LeaseAsync(Guid attemptId, CancellationToken cancellationToken);
     Task<PaymentDto> GetPaymentAsync(Guid id, Guid customerId, CancellationToken cancellationToken);
     Task<ReservationPage<PaymentDto>> ListPaymentsAsync(Guid reservationId, Guid customerId,
         ReservationPaging paging, CancellationToken cancellationToken);
