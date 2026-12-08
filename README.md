@@ -15,7 +15,7 @@ DealDrop is a single-company flash-deal reservation platform. Staff schedule lim
 
 ## Development status
 
-The backend includes API, Worker and PaymentMock hosts, a domain model, and PostgreSQL persistence with separate initial migrations. It supports reservation payments, orders and payment reconciliation. Angular provides authentication, public deal browsing, customer holds and reservation history, and staff deal and reservation management. Docker Compose brings up the application hosts and supporting services for local development.
+The backend includes API, Worker and PaymentMock hosts, a domain model, and PostgreSQL persistence with separate initial migrations. It supports reservation payments, orders and payment reconciliation. Angular provides authentication, public deal browsing, reservation management, simulated checkout and order history, and staff deal and reservation management. Docker Compose brings up the application hosts and supporting services for local development.
 
 ## Run the development stack
 
@@ -60,6 +60,8 @@ npm --prefix frontend/dealdrop-web ci
 Open `https://localhost:4200`. Angular reloads frontend edits and proxies relative `/api/v1` requests to `https://localhost:7080` using the exported certificate. This preserves Secure cookies and same-origin CSRF protection. The local Worker and PaymentMock use the same PostgreSQL databases and runtime credentials as Compose. PaymentMock binds to `http://127.0.0.1:5081`. PostgreSQL and password-protected Redis run in Docker on `127.0.0.1`, with host ports `5433` and `6379` by default. Override them in `.env` with `POSTGRES_HOST_PORT` and `REDIS_HOST_PORT`. Redis credentials come from `.env.redis`.
 
 Startup stops the containerized application services and builds the .NET hosts locally. Run `.\stop-dev.ps1` to stop the script-managed processes and backing containers while keeping data volumes. Use the same stop and start commands after .NET changes. Logs are in `.tmp/dealdrop-dev`. Stop hybrid mode before starting the full Docker stack.
+
+If a newly added API route returns `404` during Angular development, check `https://localhost:7080/openapi/v1.json`. If the route is missing there, stop and start hybrid mode to load the current backend build.
 
 ### Mock payments
 
@@ -152,6 +154,12 @@ Sign in as a Customer and open a live deal. Choose a quantity and select **Reser
 If a reservation response is interrupted, select **Retry reservation** to submit the same quantity with the original idempotency key. The pending request stays in memory while the tab stays open. After a full reload, check **My Reservations** before making a new request.
 
 Under **Staff → Reservations**, Admins can view all holds and Deal Managers can view reservations for their own deals. Both lists use the API's pagination. Staff reservation pages are read-only.
+
+## Checkout and orders
+
+Open an eligible hold under **My reservations** and select **Proceed to Checkout**. The checkout summary uses the reserved quantity and unit price. Choose one of the mock card shortcuts and select **Pay now**. After approval, **View order** opens the confirmation. **My orders** lists previous orders, and the reservation detail shows payment attempts.
+
+A decline preserves the original hold deadline. A timeout leaves the payment pending, and the page checks its status until the Worker resolves it. Refreshing checkout restores the current server state. If a request was interrupted before its outcome could be confirmed, checkout can resend the same request using its key and mock scenario saved in the same browser tab. The card field is cleared on submission, and browser storage holds only the recovery metadata.
 
 ## Documentation
 
