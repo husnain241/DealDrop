@@ -1,0 +1,96 @@
+<section class="deal-page" [attr.aria-busy]="loading()">
+  <header>
+    <div>
+      <h1>{{ staff ? 'Reservations' : 'My reservations' }}</h1>
+      <p>
+        {{
+          staff
+            ? 'Monitor reservations for deals you can access.'
+            : 'View your holds and reservation history.'
+        }}
+      </p>
+    </div>
+    <button mat-stroked-button type="button" (click)="refresh()" [disabled]="loading()">
+      Refresh
+    </button>
+  </header>
+  @if (loading()) {
+    <mat-spinner diameter="30" aria-label="Loading reservations" />
+  } @else if (error()) {
+    <div class="notice" role="alert">
+      <p>{{ error() }}</p>
+      <button mat-stroked-button type="button" (click)="refresh()">Try again</button>
+    </div>
+  } @else if (result(); as page) {
+    @for (item of page.items; track item.id) {
+      <article class="panel reservation-card">
+        <header>
+          <h2>
+            Reservation <span class="identifier">{{ item.id }}</span>
+          </h2>
+          <app-reservation-status [status]="item.status" />
+        </header>
+        <dl class="facts">
+          <div>
+            <dt>Deal</dt>
+            <dd class="identifier">{{ item.dealId }}</dd>
+          </div>
+          @if (staff) {
+            <div>
+              <dt>Customer ID</dt>
+              <dd class="identifier">{{ item.customerId }}</dd>
+            </div>
+          }
+          <div>
+            <dt>Quantity</dt>
+            <dd>{{ item.quantity }}</dd>
+          </div>
+          <div>
+            <dt>Unit price</dt>
+            <dd>{{ item.unitPrice | currency: item.currency }}</dd>
+          </div>
+          <div>
+            <dt>Total</dt>
+            <dd>{{ item.quantity * item.unitPrice | currency: item.currency }}</dd>
+          </div>
+          <div>
+            <dt>Created</dt>
+            <dd>{{ item.createdAt | date: 'medium' }}</dd>
+          </div>
+          <div>
+            <dt>Hold deadline</dt>
+            <dd>{{ item.expiresAt | date: 'medium' }}</dd>
+          </div>
+        </dl>
+        <div class="actions">
+          <a
+            mat-button
+            [routerLink]="[base, item.id]"
+            [attr.aria-label]="'View reservation ' + item.id"
+            >View details</a
+          >
+          @if (item.status === 'Held') {
+            <span class="countdown">{{ countdown(item, clock.now()) }}</span>
+          }
+        </div>
+      </article>
+    } @empty {
+      <div class="notice">
+        <h2>No reservations on this page</h2>
+        @if (!staff) {
+          <a mat-stroked-button routerLink="/deals">Browse deals</a>
+        }
+      </div>
+    }
+    @if (page.totalCount) {
+      <mat-paginator
+        [length]="page.totalCount"
+        [pageIndex]="page.page - 1"
+        [pageSize]="page.pageSize"
+        [pageSizeOptions]="[20, 40, 80]"
+        (page)="changePage($event)"
+        aria-label="Reservations pagination"
+      />
+    }
+  }
+</section>

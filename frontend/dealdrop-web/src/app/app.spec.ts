@@ -3,12 +3,13 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { App } from './app';
 import { appConfig } from './app.config';
 import { loginDestination } from './features/auth/auth.guards';
 import { Account, AuthService, Role } from './features/auth/auth.service';
 import { DealApi } from './features/deals/deal-api';
+import { ReservationApi } from './features/reservations/reservation-api';
 
 describe('DealDrop routing and navigation', () => {
   const user = signal<Account | null>(null);
@@ -30,6 +31,10 @@ describe('DealDrop routing and navigation', () => {
       providers: [
         ...appConfig.providers,
         { provide: AuthService, useValue: { user, state, checkSession } },
+        {
+          provide: ReservationApi,
+          useValue: { get: () => throwError(() => new Error('Unavailable')) },
+        },
         {
           provide: DealApi,
           useValue: {

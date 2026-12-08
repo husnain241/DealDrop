@@ -21,6 +21,7 @@ import { Deal, DealApi, dealError } from './deal-api';
 import { DealImage } from './deal-image';
 import { countdownLabel, discount, refreshDelay } from './deal-rules';
 import { DealStatus } from './deal-status';
+import { ReservePanel } from '../reservations/reserve-panel';
 
 interface BrowseRequest {
   id: string | null;
@@ -44,6 +45,7 @@ interface BrowseView {
     MatProgressSpinnerModule,
     DealImage,
     DealStatus,
+    ReservePanel,
   ],
   templateUrl: './public-deals.html',
   styleUrls: ['./deal-ui.scss', './public-deals.scss'],

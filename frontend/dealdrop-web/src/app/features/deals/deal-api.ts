@@ -155,7 +155,7 @@ function itemPath(base: string, id: string): string {
   return base + '/' + encodeURIComponent(id);
 }
 
-function withServerTime<T>(response: HttpResponse<T>): Timed<T> {
+export function withServerTime<T>(response: HttpResponse<T>): Timed<T> {
   const headerTime = Date.parse(response.headers.get('Date') ?? '');
   return {
     data: response.body!,
