@@ -67,6 +67,14 @@ If a newly added API route returns `404` during Angular development, check `http
 
 Before testing payments, set `PAYMENT_MOCK_SERVICE_KEY` in the Git-ignored `.env` to a unique random 32-byte hexadecimal secret. Use the same generation approach as for the Redis password. Both startup modes pass this key to the API, Worker, and PaymentMock. The mock binds to loopback in hybrid mode and stays on the private backend network in the full stack. Optional delay, load-testing and reconciliation settings are listed in `.env.example`. The payment API accepts only the [documented test cards](docs/api-design.md#paymentmock-endpoints).
 
+### Worker recovery
+
+The three jobs poll independently. Configure lifecycle and expiration with the `DEAL_LIFECYCLE_*` and `RESERVATION_EXPIRATION_*` settings in `.env.example`. The `PAYMENT_RECONCILIATION_*` settings control reconciliation. After a restart, overdue work is rediscovered from PostgreSQL. Pending payment attempts wait for their persisted next reconciliation time.
+
+For a stalled job, check `.tmp/dealdrop-dev/worker.log` and `worker.error.log` in hybrid mode or run `docker compose logs --tail 100 worker`. Look for the job name, retry delay, recovery batch, and any overdue payment ID. Check PostgreSQL connectivity for poll failures and PaymentMock health and the shared key configuration for unresolved payments. The Worker health probe checks liveness. Use the logs to verify progress. The local stop script forcibly terminates processes. Compose allows a graceful stop.
+
+For an inventory invariant or database constraint failure, compare inventory and ledger totals in a single consistent database snapshot and inspect the related reservation history. Pending payment stock stays held until a definitive provider outcome. See the [transaction and recovery rules](docs/business-rules.md#transactions-and-recovery).
+
 ### Full Docker Compose startup
 
 With the same certificate and credentials, run the base Compose configuration.

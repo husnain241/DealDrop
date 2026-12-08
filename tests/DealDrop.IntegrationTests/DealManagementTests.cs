@@ -181,8 +181,9 @@ public sealed class DealManagementTests(PostgreSqlFixture postgres) : IClassFixt
         Assert.Equal("Ended", (await ReadAsync<StaffDealDto>(await ownerBrowser.GetAsync($"{Staff}/{expired}"))).Deal.Status);
         await using var scope = _api.Services.CreateAsyncScope();
         var lifecycle = scope.ServiceProvider.GetRequiredService<IDealLifecycleProcessor>();
-        Assert.Equal(3, await lifecycle.ProcessDueAsync(CancellationToken.None));
-        Assert.Equal(0, await lifecycle.ProcessDueAsync(CancellationToken.None));
+        Assert.Equal(2, await lifecycle.ProcessDueAsync(2, CancellationToken.None));
+        Assert.Equal(1, await lifecycle.ProcessDueAsync(2, CancellationToken.None));
+        Assert.Equal(0, await lifecycle.ProcessDueAsync(2, CancellationToken.None));
 
         await using var database = postgres.CreateRuntimeContext();
         var statuses = await database.Deals.ToDictionaryAsync(deal => deal.Id, deal => deal.Status);
@@ -205,7 +206,7 @@ public sealed class DealManagementTests(PostgreSqlFixture postgres) : IClassFixt
 
         var changes = Enumerable.Range(0, 3).Select(_ => admin.SendAsync(HttpMethod.Post,
             $"{Staff}/{id}/stock-adjustments", new StockAdjustmentInput(-1, "Concurrent adjustment"))).ToArray();
-        var processor = lifecycle.ProcessDueAsync(CancellationToken.None);
+        var processor = lifecycle.ProcessDueAsync(100, CancellationToken.None);
         var results = await Task.WhenAll(changes);
         await processor;
         using var first = results[0];

@@ -105,5 +105,5 @@ public interface IDealStore
 
 public interface IDealLifecycleProcessor
 {
-    Task<int> ProcessDueAsync(CancellationToken cancellationToken);
+    Task<int> ProcessDueAsync(int batchSize, CancellationToken cancellationToken);
 }

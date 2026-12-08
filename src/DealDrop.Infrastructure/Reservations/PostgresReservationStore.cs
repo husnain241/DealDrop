@@ -125,7 +125,7 @@ internal sealed class PostgresReservationStore(DealDropDbContext database, ILogg
             if (changed)
             {
                 expired++;
-                logger.LogInformation("Expired reservation {ReservationId} for deal {DealId}", item.Id, item.DealId);
+                logger.LogDebug("Expired reservation {ReservationId} for deal {DealId}", item.Id, item.DealId);
             }
         }
 
