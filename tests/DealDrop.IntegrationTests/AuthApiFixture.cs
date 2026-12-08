@@ -15,14 +15,19 @@ public sealed class AuthApiCollection
     public const string Name = "Authentication API";
 }
 
-internal sealed class AuthApiFactory(PostgreSqlFixture postgres) : WebApplicationFactory<Program>
+internal sealed class AuthApiFactory(PostgreSqlFixture postgres, Action<IServiceCollection>? configure = null)
+    : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
         builder.ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(postgres.CreateRuntimeSettings()));
-        builder.ConfigureTestServices(services => services.AddDataProtection().UseEphemeralDataProtectionProvider());
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddDataProtection().UseEphemeralDataProtectionProvider();
+            configure?.Invoke(services);
+        });
     }
 
     public TestBrowser CreateBrowser() => new(CreateClient(new WebApplicationFactoryClientOptions

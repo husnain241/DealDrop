@@ -2,6 +2,7 @@ using System.Net;
 using DealDrop.Api.Security;
 using DealDrop.Infrastructure.Accounts;
 using DealDrop.Infrastructure.Deals;
+using DealDrop.Infrastructure.Payments;
 using DealDrop.Infrastructure.Reservations;
 using DealDrop.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication;
@@ -17,6 +18,7 @@ builder.Services.AddDealDropPersistence(builder.Configuration);
 builder.Services.AddDealDropAccounts(builder.Configuration);
 builder.Services.AddDealManagement();
 builder.Services.AddReservationManagement();
+builder.Services.AddPaymentManagement();
 
 var protection = builder.Services.AddDataProtection().SetApplicationName("DealDrop");
 if (builder.Configuration["DataProtection:KeyPath"] is { Length: > 0 } keyPath)

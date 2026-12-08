@@ -8,16 +8,16 @@ namespace DealDrop.Api.Security;
 
 internal static class ApiProblems
 {
-    private static ProblemDetails Details(HttpContext context, int status, string code, string title) => new()
+    private static ProblemDetails Details(HttpContext context, int status, string code, string title, string? traceId = null) => new()
     {
         Status = status,
         Title = title,
         Type = "about:blank",
-        Extensions = { ["code"] = code, ["traceId"] = context.TraceIdentifier }
+        Extensions = { ["code"] = code, ["traceId"] = traceId ?? context.TraceIdentifier }
     };
 
-    internal static ObjectResult Result(HttpContext context, int status, string code, string title) =>
-        new(Details(context, status, code, title))
+    internal static ObjectResult Result(HttpContext context, int status, string code, string title, string? traceId = null) =>
+        new(Details(context, status, code, title, traceId))
         {
             StatusCode = status,
             ContentTypes = { "application/problem+json" }

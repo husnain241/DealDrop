@@ -7,6 +7,14 @@ x-dealdrop-database: &dealdrop-database
   Postgres__Username: ${DEALDROP_DB_USER:-dealdrop_app}
   Postgres__Password: ${DEALDROP_DB_PASSWORD:?Set DEALDROP_DB_PASSWORD in .env}
 
+x-dealdrop-payment-client: &dealdrop-payment-client
+  PaymentMock__BaseUrl: http://payment-mock:8080
+  PaymentMock__ServiceKey: ${PAYMENT_MOCK_SERVICE_KEY:-}
+  PaymentMock__TimeoutSeconds: ${PAYMENT_MOCK_TIMEOUT_SECONDS:-3}
+  PaymentMock__PollSeconds: ${PAYMENT_RECONCILIATION_POLL_SECONDS:-2}
+  PaymentMock__BatchSize: ${PAYMENT_RECONCILIATION_BATCH_SIZE:-20}
+  PaymentMock__MaxBackoffSeconds: ${PAYMENT_RECONCILIATION_MAX_BACKOFF_SECONDS:-60}
+
 services:
   frontend:
     build:
@@ -45,13 +53,12 @@ services:
       context: .
       dockerfile: src/DealDrop.Api/Dockerfile
     environment:
-      <<: *dealdrop-database
+      <<: [*dealdrop-database, *dealdrop-payment-client]
       ASPNETCORE_HTTP_PORTS: "8080"
       ReverseProxy__KnownProxy: ${FRONTEND_PROXY_IP:-10.210.52.2}
       DataProtection__KeyPath: /var/lib/dealdrop/data-protection
       Redis__Endpoint: redis:6379
       Redis__PasswordFile: /run/secrets/redis_password
-      PaymentMock__BaseUrl: http://payment-mock:8080
     secrets: [redis_password]
     volumes:
       - api-protection-keys:/var/lib/dealdrop/data-protection
@@ -73,12 +80,11 @@ services:
       context: .
       dockerfile: src/DealDrop.Worker/Dockerfile
     environment:
-      <<: *dealdrop-database
+      <<: [*dealdrop-database, *dealdrop-payment-client]
       ReservationExpiration__PollSeconds: ${RESERVATION_EXPIRATION_POLL_SECONDS:-5}
       ReservationExpiration__BatchSize: ${RESERVATION_EXPIRATION_BATCH_SIZE:-100}
       Redis__Endpoint: redis:6379
       Redis__PasswordFile: /run/secrets/redis_password
-      PaymentMock__BaseUrl: http://payment-mock:8080
     secrets: [redis_password]
     depends_on:
       postgres:
@@ -104,6 +110,10 @@ services:
       Postgres__Database: payment_mock_db
       Postgres__Username: ${PAYMENT_MOCK_DB_USER:-payment_mock_app}
       Postgres__Password: ${PAYMENT_MOCK_DB_PASSWORD:?Set PAYMENT_MOCK_DB_PASSWORD in .env}
+      PaymentMock__ServiceKey: ${PAYMENT_MOCK_SERVICE_KEY:-}
+      PaymentMock__ResponseDelayMilliseconds: ${PAYMENT_MOCK_RESPONSE_DELAY_MILLISECONDS:-0}
+      PaymentMock__RandomDeclinePercent: ${PAYMENT_MOCK_RANDOM_DECLINE_PERCENT:-0}
+      PaymentMock__RandomTimeoutPercent: ${PAYMENT_MOCK_RANDOM_TIMEOUT_PERCENT:-0}
     depends_on:
       postgres:
         condition: service_healthy

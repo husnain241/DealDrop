@@ -15,7 +15,7 @@ DealDrop is a single-company flash-deal reservation platform. Staff schedule lim
 
 ## Development status
 
-The backend includes API, Worker and PaymentMock hosts, a domain model, and PostgreSQL persistence with separate initial migrations. Angular provides authentication, public deal browsing, customer holds and reservation history, and staff deal and reservation management. Docker Compose brings up the application hosts and supporting services for local development.
+The backend includes API, Worker and PaymentMock hosts, a domain model, and PostgreSQL persistence with separate initial migrations. It supports reservation payments, orders and payment reconciliation. Angular provides authentication, public deal browsing, customer holds and reservation history, and staff deal and reservation management. Docker Compose brings up the application hosts and supporting services for local development.
 
 ## Run the development stack
 
@@ -60,6 +60,10 @@ npm --prefix frontend/dealdrop-web ci
 Open `https://localhost:4200`. Angular reloads frontend edits and proxies relative `/api/v1` requests to `https://localhost:7080` using the exported certificate. This preserves Secure cookies and same-origin CSRF protection. The local Worker and PaymentMock use the same PostgreSQL databases and runtime credentials as Compose. PaymentMock binds to `http://127.0.0.1:5081`. PostgreSQL and password-protected Redis run in Docker on `127.0.0.1`, with host ports `5433` and `6379` by default. Override them in `.env` with `POSTGRES_HOST_PORT` and `REDIS_HOST_PORT`. Redis credentials come from `.env.redis`.
 
 Startup stops the containerized application services and builds the .NET hosts locally. Run `.\stop-dev.ps1` to stop the script-managed processes and backing containers while keeping data volumes. Use the same stop and start commands after .NET changes. Logs are in `.tmp/dealdrop-dev`. Stop hybrid mode before starting the full Docker stack.
+
+### Mock payments
+
+Before testing payments, set `PAYMENT_MOCK_SERVICE_KEY` in the Git-ignored `.env` to a unique random 32-byte hexadecimal secret. Use the same generation approach as for the Redis password. Both startup modes pass this key to the API, Worker, and PaymentMock. The mock binds to loopback in hybrid mode and stays on the private backend network in the full stack. Optional delay, load-testing and reconciliation settings are listed in `.env.example`. The payment API accepts only the [documented test cards](docs/api-design.md#paymentmock-endpoints).
 
 ### Full Docker Compose startup
 
