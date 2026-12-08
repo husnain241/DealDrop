@@ -29,9 +29,9 @@ dotnet dev-certs https --trust --format PEM --no-password --export-path (Join-Pa
 dotnet dev-certs https --check --trust
 ```
 
-The PEM export writes `localhost.pem` and its matching `localhost.key` to `.tmp/dealdrop-https`. Compose mounts both files read-only into Nginx. Keep the private key in this Git-ignored directory and use it only for local development. Open the site by its certificate name, `localhost`. When renewing the certificate, repeat the commands above and run `docker compose up -d --no-build --no-deps --force-recreate --wait frontend` to load the renewed files. Keep TLS verification enabled.
+The PEM export writes `localhost.pem` and its matching `localhost.key` to `.tmp/dealdrop-https`. Keep the private key in this Git-ignored directory and use it only for local development. Open the site by its certificate name, `localhost`. After renewing the certificate, restart hybrid mode or recreate the Docker frontend with `docker compose up -d --no-build --no-deps --force-recreate --wait frontend`. Keep TLS verification enabled.
 
-### Docker Compose startup
+### Local database credentials
 
 Start Docker Desktop with Linux containers enabled. From the repository root, copy `.env.example` to `.env` if needed, then set five distinct local passwords for the PostgreSQL bootstrap administrator and the runtime and migration accounts for each database. Create the Redis password file once. Git ignores both local files.
 
@@ -46,6 +46,26 @@ if (!(Test-Path .env.redis)) {
     [IO.File]::WriteAllText((Join-Path $PWD '.env.redis'), $password)
     Remove-Variable password
 }
+```
+
+### Hybrid development
+
+Use .NET SDK 10.0.401 or a later patch in the same feature band and Node.js 24 LTS. After setting up the localhost certificate and credentials above, install Angular dependencies once. Apply [both database migrations](#work-with-database-migrations) if this is a fresh PostgreSQL volume or the schema is out of date.
+
+```powershell
+npm --prefix frontend/dealdrop-web ci
+.\start-dev.ps1
+```
+
+Open `https://localhost:4200`. Angular reloads frontend edits and proxies relative `/api/v1` requests to `https://localhost:7080` using the exported certificate. This preserves Secure cookies and same-origin CSRF protection. The local Worker and PaymentMock use the same PostgreSQL databases and runtime credentials as Compose. PaymentMock binds to `http://127.0.0.1:5081`. PostgreSQL and password-protected Redis run in Docker on `127.0.0.1`, with host ports `5433` and `6379` by default. Override them in `.env` with `POSTGRES_HOST_PORT` and `REDIS_HOST_PORT`. Redis credentials come from `.env.redis`.
+
+Startup stops the containerized application services and builds the .NET hosts locally. Run `.\stop-dev.ps1` to stop the script-managed processes and backing containers while keeping data volumes. Use the same stop and start commands after .NET changes. Logs are in `.tmp/dealdrop-dev`. Stop hybrid mode before starting the full Docker stack.
+
+### Full Docker Compose startup
+
+With the same certificate and credentials, run the base Compose configuration.
+
+```powershell
 docker compose config --quiet
 docker compose --parallel 1 build
 docker compose up -d --wait
@@ -62,7 +82,7 @@ The six containers have a combined runtime memory limit of 1,440 MiB. The serial
 
 Connect to PostgreSQL from the host on `127.0.0.1:5433` using the credentials for either `dealdrop_db` or `payment_mock_db`. Inside Compose, PostgreSQL listens on `postgres:5432`. The host bindings default to loopback and can be changed with `FRONTEND_PORT` and `POSTGRES_HOST_PORT` in `.env`. Nginx connects to the API over the web network. PostgreSQL, Redis, and PaymentMock stay on the backend network.
 
-Redis requires a password and has no published host port. Compose mounts `.env.redis` as a file secret for Redis, API, and Worker. Redis derives its ACL on tmpfs and denies administrative and dangerous commands. The API and Worker receive the secret path for future Redis client integration.
+In the full Docker stack, Redis requires a password and has no published host port. Compose mounts `.env.redis` as a file secret for Redis, API, and Worker. Redis derives its ACL on tmpfs and denies administrative and dangerous commands. The API and Worker receive the secret path for future Redis client integration.
 
 The PostgreSQL bootstrap script provisions databases and login roles on first initialization of the data volume. Run schema migrations as the corresponding migration account. API, Worker, and PaymentMock receive runtime credentials. Migrations grant the runtime account only the object permissions each feature needs. Stock ledger access is limited to `SELECT` and `INSERT`.
 
@@ -99,8 +119,6 @@ Remove-Item Env:Postgres__MigrationPassword
 
 For `payment_mock_db`, set the PaymentMock runtime username and migration credentials. Use `src/DealDrop.PaymentMock` as both project arguments and `PaymentMockDbContext` as the context. Keep the two migration histories separate. For a new migration, use the same project and context arguments with `dotnet ef migrations add <Name> --output-dir Persistence/Migrations`. Include explicit runtime grants for new objects in the migration and inspect the generated SQL before applying it. The hosts use scoped runtime contexts and schema changes run through the CLI.
 
-For a locally launched API, Worker or PaymentMock, set the same host, port and database variables. Set `Postgres__Username` and `Postgres__Password` to that service's runtime credentials, using the secure prompt above for the password. Keep these variables in the process environment and close the session or clear the password when finished.
-
 Run the database test projects sequentially on Docker Desktop. They use Testcontainers.PostgreSql 4.17.0 to provision isolated PostgreSQL 17 containers with separate test credentials.
 
 ```powershell
@@ -117,32 +135,11 @@ dotnet restore DealDrop.slnx
 dotnet build DealDrop.slnx --no-restore
 ```
 
-To check the local hosts, run each command in a separate PowerShell terminal.
+API and PaymentMock serve `GET /health` and expose the OpenAPI document at `/openapi/v1.json` in Development. Health reflects process availability only.
 
-```powershell
-dotnet run --project src/DealDrop.Api --no-build -- --urls https://localhost:7080 --environment Development
-dotnet run --project src/DealDrop.PaymentMock --no-build -- --urls http://localhost:5081 --environment Development
-```
-
-Both hosts serve `GET /health` and expose the OpenAPI document at `/openapi/v1.json` in Development. Health reflects process availability only.
-
-## Run the frontend
-
-Use Node.js 24 LTS. From the repository root, run the following in PowerShell.
-
-```powershell
-$tlsDirectory = (Resolve-Path .tmp/dealdrop-https).Path
-$env:NODE_EXTRA_CA_CERTS = Join-Path $tlsDirectory 'localhost.pem'
-cd frontend/dealdrop-web
-npm ci
-npm start -- --ssl --ssl-cert "$env:NODE_EXTRA_CA_CERTS" --ssl-key (Join-Path $tlsDirectory 'localhost.key')
-```
-
-Open `https://localhost:4200` for the customer area or `https://localhost:4200/staff` for the staff area. In a separate terminal, start the main API with the command above. The Angular development server forwards relative `/api/v1` requests to `https://localhost:7080`. Node uses the exported localhost certificate to verify the API certificate in this terminal.
+## Build and test the frontend
 
 From `frontend/dealdrop-web`, run `npm run build` for a production build or `npm test -- --watch=false` for the Angular tests.
-
-The same-origin HTTPS proxy supports Secure, HttpOnly, SameSite session cookies and Angular's antiforgery header conventions. The API enforces authorization. Browser storage must remain free of authentication credentials.
 
 ## Manage reservations
 
@@ -165,7 +162,7 @@ Under **Staff → Reservations**, Admins can view all holds and Deal Managers ca
 
 ## Provision demo accounts and deals
 
-Apply the DealDrop migrations and configure the API's runtime database credentials first. Run the following from the repository root in PowerShell. Enter four development-only passphrases of 15 to 128 characters. Use a distinct passphrase for each reviewer role and one shared passphrase for the 50 load-test customers.
+Apply the DealDrop migrations first. For this standalone command, set the PostgreSQL host, port and database as in the migration instructions. Set `Postgres__Username` and `Postgres__Password` to the DealDrop runtime credentials from `.env`, using a secure prompt for the password. From the repository root, enter four development-only passphrases of 15 to 128 characters. Use a distinct passphrase for each reviewer role and one shared passphrase for the 50 load-test customers.
 
 ```powershell
 foreach ($name in 'AdminPassword', 'ManagerPassword', 'ReviewerPassword', 'TestCustomerPassword') {
@@ -182,7 +179,7 @@ try {
 }
 ```
 
-On a fresh database, the command creates `admin@dealdrop.test`, `manager@dealdrop.test`, `reviewer@dealdrop.test`, and `customer01@dealdrop.test` through `customer50@dealdrop.test`. Run it before opening the demo to reviewers. Repeat runs preserve existing credentials and fail if a seed email has a different role. Share reviewer passwords through a private channel. Use `https://localhost:8080/login` to sign in. Public registration at `/register` creates a Customer account and then returns to login. See the [API authentication flow](docs/api-design.md#browser-authentication).
+On a fresh database, the command creates `admin@dealdrop.test`, `manager@dealdrop.test`, `reviewer@dealdrop.test`, and `customer01@dealdrop.test` through `customer50@dealdrop.test`. Run it before opening the demo to reviewers. Repeat runs preserve existing credentials and fail if a seed email has a different role. Share reviewer passwords through a private channel. Sign in at `/login` on the active frontend. Public registration at `/register` creates a Customer account and then returns to login. See the [API authentication flow](docs/api-design.md#browser-authentication).
 
 The same command creates three deals owned by the reviewer Deal Manager. They start in Scheduled, Live, and SoldOut states with matching initial inventory and ledger entries. A repeat run preserves existing deal state, dates, and balances. The Worker continues to advance their lifecycle on the normal schedule.
 
