@@ -86,7 +86,8 @@ try {
             }
             $services.$name.environment.PSObject.Properties | Where-Object {
                 $_.Name -in 'Postgres__Database', 'Postgres__Username', 'Postgres__Password' -or
-                $_.Name -like 'ReservationExpiration__*' -or $_.Name -like 'PaymentMock__*'
+                $_.Name -like 'DealLifecycle__*' -or $_.Name -like 'ReservationExpiration__*' -or
+                $_.Name -like 'PaymentMock__*'
             } | ForEach-Object { $settings[$_.Name] = [string]$_.Value }
             if ($name -ne 'payment-mock') {
                 $settings.Redis__Endpoint = "127.0.0.1:$redisPort"

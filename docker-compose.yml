@@ -81,6 +81,8 @@ services:
       dockerfile: src/DealDrop.Worker/Dockerfile
     environment:
       <<: [*dealdrop-database, *dealdrop-payment-client]
+      DealLifecycle__PollSeconds: ${DEAL_LIFECYCLE_POLL_SECONDS:-5}
+      DealLifecycle__BatchSize: ${DEAL_LIFECYCLE_BATCH_SIZE:-100}
       ReservationExpiration__PollSeconds: ${RESERVATION_EXPIRATION_POLL_SECONDS:-5}
       ReservationExpiration__BatchSize: ${RESERVATION_EXPIRATION_BATCH_SIZE:-100}
       Redis__Endpoint: redis:6379
@@ -93,6 +95,7 @@ services:
         condition: service_healthy
     networks: [backend]
     mem_limit: 192m
+    stop_grace_period: 30s
     healthcheck:
       test: [CMD, grep, -zFxq, DealDrop.Worker.dll, /proc/1/cmdline]
       interval: 10s
