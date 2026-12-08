@@ -1,11 +1,12 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, Subject } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Account, AuthService } from '../auth/auth.service';
+import { PaymentApi } from '../checkout/payment-api';
 import { DealApi } from '../deals/deal-api';
 import { Reservation, ReservationApi } from './reservation-api';
 import { ReservationDetail } from './reservation-detail';
@@ -35,8 +36,10 @@ const held: Reservation = {
 };
 
 function setup(staff = false) {
-  const confirmation = new Subject<boolean>();
-  const open = vi.fn(() => ({ afterClosed: () => confirmation }));
+  const confirmation = new Subject<boolean | undefined>();
+  const open = vi.spyOn(MatDialog.prototype, 'open').mockReturnValue({
+    afterClosed: () => confirmation.asObservable(),
+  } as MatDialogRef<unknown, boolean>);
   let current = held;
   const get = vi.fn(() => of({ data: current, serverTime: now }));
   const cancel = vi.fn(() => {
@@ -78,10 +81,13 @@ function setup(staff = false) {
       },
       { provide: ReservationApi, useValue: { get, cancel, history } },
       {
+        provide: PaymentApi,
+        useValue: { history: () => of({ items: [], page: 1, pageSize: 20, totalCount: 0 }) },
+      },
+      {
         provide: DealApi,
         useValue: { publicDeal: product, staffDeal: () => of({ deal: { title: 'Catalog mug' } }) },
       },
-      { provide: MatDialog, useValue: { open } },
     ],
   });
   return { confirmation, open, get, cancel, history, product };
@@ -94,8 +100,10 @@ function cancelButton(element: HTMLElement | null): HTMLButtonElement | undefine
 }
 
 describe('Reservation details', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it('shows the receipt and history and refreshes history and stock after confirmed cancellation', async () => {
-    const { confirmation, cancel, open, history, product } = setup();
+    const { confirmation, open, cancel, history, product } = setup();
     const harness = await RouterTestingHarness.create('/reservation/hold?receipt=1');
     expect(harness.routeNativeElement?.textContent).toContain('Initial hold');
     expect(harness.routeNativeElement?.textContent).toContain('1m 5s remaining');

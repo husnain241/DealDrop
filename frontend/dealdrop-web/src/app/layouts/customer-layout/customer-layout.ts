@@ -23,6 +23,9 @@ import { AuthService } from '../../features/auth/auth.service';
               >
                 My reservations
               </a>
+              <a routerLink="/my-orders" routerLinkActive="active" ariaCurrentWhenActive="page">
+                My orders
+              </a>
             } @else {
               <a routerLink="/staff/dashboard">Staff dashboard</a>
               <a routerLink="/staff/deals">Deal management</a>
