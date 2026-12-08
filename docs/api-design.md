@@ -55,7 +55,9 @@ The main API uses `/api/v1`. PaymentMock exposes its own internal routes. Resour
 | 4000 0000 0000 0002 | Declined |
 | 4000 0000 0000 0119 | Timeout response delayed 15 seconds |
 
-Reject all other card numbers. Support configurable response delays and random decline and timeout rates for load testing. Persist the outcome and any resolution deadline once per provider key. Only last four digits and safe simulation parameters may be retained. Precedence between forced test-card outcomes and randomized load mode, and the secure internal replay representation, remain open.
+Reject all other card numbers. The main API maps the recognized cards to the internal pairs `Approved/4242`, `Declined/0002` and `Timeout/0119`. PaymentMock requires the private `X-PaymentMock-Key` header and a server-generated lowercase UUID without hyphens as the provider idempotency key. POST uses the `Idempotency-Key` header and carries `reservationId`, `amount`, `currency`, `scenario`, and `cardLastFour`. Both calls return `id` and `status` on success. Lookup returns `404` when the key is missing. An altered request for an existing key returns `409`.
+
+PaymentMock commits its outcome and deadline before any response delay. The timeout card resolves to Approved after 15 seconds. Optional load-test randomization applies to the Approved scenario. The Declined and Timeout scenarios keep their fixed outcomes. Replays and lookups resolve a due charge from its persisted outcome.
 
 ## Example payloads
 
@@ -80,7 +82,7 @@ Illustrative `201 Created` response.
 Payment request for `POST /api/v1/reservations/{id}/payments` with header `Idempotency-Key: sample-pay-01`.
 
 ```json
-{"testCardNumber":"40000000000119"}
+{"testCardNumber":"4000000000000119"}
 ```
 
 Illustrative `202 Accepted` response. Use its payment ID to query current status.
@@ -145,7 +147,11 @@ Customer detail and staff detail return the reservation ID, deal ID, customer ID
 
 An empty cancellation POST returns `200` with the cancelled reservation. Repeat cancellation and attempts to cancel pending or confirmed reservations return `409 INVALID_STATE_TRANSITION`. An expired hold returns `409 HOLD_EXPIRED` and stays allocated until the Worker releases it. Customer and staff access follows the role and ownership rules above. A resource outside the caller’s ownership or a Draft deal submitted for reservation returns `404`. Both customer mutations require CSRF protection.
 
-The client can use GET payment endpoints for the latest state after a `202`. Confirm whether subsequent POST replays should return the original `202` or the latest definitive result. Key limits, retention and exact replay semantics for in-flight claims remain open. PaymentMock uses an independent unique provider key and rejects reuse with materially different parameters.
+## Payment management
+
+Pay uses the same key syntax as Reserve, with a separate per-Customer scope. The request accepts only `testCardNumber`. A successful claim persists the payment and recovery parameters before contacting PaymentMock. Approval returns `200` with the payment. Definitive decline returns `422 PAYMENT_DECLINED`. When the outcome is uncertain or a matching request arrives while the original is still running, Pay can return `202` with a Pending payment and a `Location` for its current status. The first committed response is immutable and replays with its original status and body, including a `202` after reconciliation. Use GET for current state.
+
+Payment reads return `id`, `reservationId`, `status`, `amount`, `currency`, `cardLastFour`, `createdAt`, and `completedAt`. Orders expose `id`, `reservationId`, `paymentAttemptId`, `totalAmount`, `currency`, and `createdAt`. Lists use the same paging contract as reservations. Each endpoint requires a Customer session and scopes records to that Customer. Pay also requires CSRF protection.
 
 The supplied endpoint list covers inventory, ledger and reconciliation. The contract for mandatory Admin analytics access remains open alongside the scope of optional staff analytics and date filtering.
 

@@ -46,7 +46,7 @@ stateDiagram-v2
   Declined --> [*]
 ```
 
-Only eligible Held reservations can start payment. A successful eligible database claim before the deadline protects the hold. At or after expiry, refuse a new claim. The boundary case where validation precedes the deadline and commit follows it remains open. Cancellation is prohibited during PaymentPending. Decline leaves the original expiry unchanged, and intentional retry after definitive decline requires a new idempotency key. Refunds and confirmed-order cancellations are outside MVP scope. Pending attempts retain stock even after expiry or when reconciliation retries accumulate.
+Only eligible Held reservations can start payment. The decision uses PostgreSQL time after the deal, reservation and session locks. A decision strictly before the deadline can commit the protected claim while retaining those locks. Cancellation is prohibited during PaymentPending. Decline leaves the original expiry unchanged, and intentional retry after definitive decline requires a new idempotency key. Refunds and confirmed-order cancellations are outside MVP scope. Pending attempts retain stock even after expiry or when reconciliation retries accumulate.
 
 ## Inventory and allocation
 
@@ -82,4 +82,4 @@ Reserve uses the database time at the decision point within the deal lock and re
 
 The Worker discovers a bounded set of Held reservations by the expiry index. It locks and rechecks one deal and reservation per transaction, skipping busy rows for a later poll. An expired Held reservation gets one release, state change, ledger entry and system history entry. It can reopen a SoldOut deal only before the deal ends. Cancellation after the hold deadline leaves the release to this job.
 
-PaymentMock persists the chosen scenario, outcome and any completion deadline before responding. It must survive cancellation and restart without selecting a new outcome. Safe scenario parameters must support recovery of an unsubmitted charge without storing the original card number. The secure replay representation and internal provider contract need confirmation.
+PaymentMock persists the chosen scenario, outcome and resolution deadline before responding. The Worker queries by provider key and resubmits only on a confirmed missing charge. It uses the same key, reservation amount and currency, and the stored scenario and last four digits. The pending index and next due time bound reconciliation work, and a committed due-time update gives each lookup or resubmission time to finish. Database locks serialize finalization even if two workers obtain the same definitive outcome.
