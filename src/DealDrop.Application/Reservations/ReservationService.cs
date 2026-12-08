@@ -83,16 +83,16 @@ public sealed class ReservationService(IReservationStore store)
             throw ReservationException.Invalid("Quantity must be a positive integer.");
         }
 
-        if (key is not { Length: >= 1 and <= 128 } ||
-            key.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not ('-' or '_' or '.' or ':')))
-        {
-            throw ReservationException.Invalid("Supply one Idempotency-Key of 1 to 128 ASCII letters, digits, dots, hyphens, underscores or colons.");
-        }
-
         var material = string.Create(CultureInfo.InvariantCulture, $"reserve-v1:{dealId:D}:{input.Quantity}");
         var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(material)));
-        return store.ReserveAsync(dealId, input.Quantity, actor, key, fingerprint, cancellationToken);
+        return store.ReserveAsync(dealId, input.Quantity, actor, RequireIdempotencyKey(key), fingerprint, cancellationToken);
     }
+
+    internal static string RequireIdempotencyKey(string? key) =>
+        key is { Length: >= 1 and <= 128 } &&
+        key.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_' or '.' or ':')
+            ? key
+            : throw ReservationException.Invalid("Supply one Idempotency-Key of 1 to 128 ASCII letters, digits, dots, hyphens, underscores or colons.");
 
     public Task<ReservationDto> CancelAsync(Guid id, ActiveSession actor, CancellationToken cancellationToken) =>
         store.CancelAsync(id, actor, cancellationToken);

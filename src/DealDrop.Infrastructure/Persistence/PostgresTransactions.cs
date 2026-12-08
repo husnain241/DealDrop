@@ -1,6 +1,11 @@
 using System.Data;
+using DealDrop.Application.Accounts;
+using DealDrop.Application.Reservations;
+using DealDrop.Domain.Common;
 using DealDrop.Domain.Deals;
 using DealDrop.Domain.Inventory;
+using DealDrop.Domain.Reservations;
+using DealDrop.Infrastructure.Persistence.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -49,6 +54,66 @@ internal static class PostgresTransactions
     internal static Task<DealInventory> ReadInventoryAsync(this DealDropDbContext database, Guid id,
         CancellationToken cancellationToken) =>
         database.DealInventories.SingleAsync(inventory => inventory.DealId == id, cancellationToken);
+
+    internal static async Task<IdempotencyRecord> ClaimKeyAsync(this DealDropDbContext database, Guid userId,
+        string operation, string key, string fingerprint, CancellationToken cancellationToken)
+    {
+        // The unique key serializes first submissions. READ COMMITTED lets the next statement see the winner.
+        await database.Database.ExecuteSqlAsync($"""
+            INSERT INTO public.idempotency_records
+                (id, user_id, operation, idempotency_key, request_fingerprint, created_at)
+            VALUES ({Guid.NewGuid()}, {userId}, {operation}, {key}, {fingerprint}, clock_timestamp())
+            ON CONFLICT (user_id, operation, idempotency_key) DO NOTHING
+            """, cancellationToken);
+        return await database.LockKeyAsync(userId, operation, key, cancellationToken);
+    }
+
+    internal static Task<IdempotencyRecord> LockKeyAsync(this DealDropDbContext database, Guid userId,
+        string operation, string key, CancellationToken cancellationToken) =>
+        database.IdempotencyRecords.FromSql($"""
+            SELECT * FROM public.idempotency_records
+            WHERE user_id = {userId} AND operation = {operation} AND idempotency_key = {key}
+            FOR UPDATE
+            """).SingleAsync(cancellationToken);
+
+    internal static Task<Reservation?> LockReservationAsync(this DealDropDbContext database, Guid dealId,
+        Guid id, bool skipLocked, CancellationToken cancellationToken) =>
+        (skipLocked
+            ? database.Reservations.FromSql($"SELECT * FROM public.reservations WHERE id = {id} AND deal_id = {dealId} FOR UPDATE SKIP LOCKED")
+            : database.Reservations.FromSql($"SELECT * FROM public.reservations WHERE id = {id} AND deal_id = {dealId} FOR UPDATE"))
+        .SingleOrDefaultAsync(cancellationToken);
+
+    internal static async Task<DateTimeOffset> RequireCustomerAsync(this DealDropDbContext database,
+        ActiveSession actor, CancellationToken cancellationToken)
+    {
+        await database.LockSessionAsync(actor.User.Id, actor.SessionId, cancellationToken);
+        var now = await database.DatabaseTimeAsync(cancellationToken);
+        var (valid, role) = await database.ReadLockedSessionAsync(actor.User.Id, actor.SessionId, now, cancellationToken);
+        if (!valid)
+        {
+            throw ReservationException.Unauthorized();
+        }
+        if (role != BusinessRoles.Customer)
+        {
+            throw ReservationException.Forbidden();
+        }
+        return now;
+    }
+
+    internal static void AppendReservationHistory(this DealDropDbContext database, Reservation reservation,
+        ReservationStatus? previous, Guid? actor, string reason, DateTimeOffset now) =>
+        database.ReservationStatusHistories.Add(ReservationStatusHistory.Create(Guid.NewGuid(), reservation.Id,
+            previous, reservation.Status, actor, actor is null ? ActorType.System : ActorType.User, reason, now));
+
+    internal static void AppendReservationMovement(this DealDropDbContext database, Deal deal, DealInventory inventory,
+        Reservation reservation, ReservationStatus? previous, StockMovementType movement, InventoryDelta delta,
+        Guid? actor, string reason, DateTimeOffset now)
+    {
+        database.StockLedgerEntries.Add(StockLedgerEntry.Create(Guid.NewGuid(), deal.Id, reservation.Id,
+            actor, actor is null ? ActorType.System : ActorType.User, movement, delta, reason, now));
+        database.AppendReservationHistory(reservation, previous, actor, reason, now);
+        deal.RefreshStatus(inventory.AvailableStock, now);
+    }
 
     internal static async Task LockSessionAsync(this DealDropDbContext database, Guid userId, Guid sessionId,
         CancellationToken cancellationToken)
