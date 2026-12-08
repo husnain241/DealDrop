@@ -1,13 +1,15 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal, TemplateRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { BehaviorSubject, catchError, EMPTY, finalize, forkJoin, switchMap, tap } from 'rxjs';
+import { InventorySummary } from '../../shared/inventory-summary';
 import { AuthService } from '../auth/auth.service';
 import { DealApi, dealError, Inventory, StaffDeal } from './deal-api';
 import { adjustmentError } from './deal-form-rules';
@@ -24,12 +26,14 @@ import { ScheduleAction } from './schedule-action';
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
+    MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
     MatProgressSpinnerModule,
     DealImage,
     DealStatus,
     ScheduleAction,
+    InventorySummary,
   ],
   templateUrl: './staff-deal-detail.html',
   styleUrls: ['./deal-ui.scss'],
@@ -52,10 +56,10 @@ import { ScheduleAction } from './schedule-action';
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
-    form {
+    .adjustment-fields {
       display: grid;
       gap: 0.65rem;
-      max-width: 36rem;
+      padding-block-start: 0.5rem;
     }
     @media (max-width: 50rem) {
       .overview {
@@ -69,6 +73,8 @@ export class StaffDealDetail {
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly dialog = inject(MatDialog);
+  private adjustmentDialog?: MatDialogRef<unknown>;
   protected readonly user = inject(AuthService).user;
   protected readonly actions = staffActions;
   protected readonly item = signal<StaffDeal | null>(null);
@@ -88,9 +94,11 @@ export class StaffDealDetail {
   });
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.adjustmentDialog?.close());
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const id = params.get('id')!;
       if (id !== this.request.value) {
+        this.adjustmentDialog?.close();
         this.adjustment.reset();
         this.notice.set('');
         this.request.next(id);
@@ -132,6 +140,20 @@ export class StaffDealDetail {
     this.refresh();
   }
 
+  protected openAdjustment(template: TemplateRef<unknown>): void {
+    if (this.pending()) return;
+    this.adjustment.reset();
+    this.adjustmentProblem.set('');
+    const dialog = this.dialog.open(template, { width: '34rem' });
+    this.adjustmentDialog = dialog;
+    dialog
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (this.adjustmentDialog === dialog) this.adjustmentDialog = undefined;
+      });
+  }
+
   protected adjust(): void {
     const item = this.item();
     const inventory = this.inventory();
@@ -151,17 +173,22 @@ export class StaffDealDetail {
       return;
     }
     this.pending.set(true);
+    if (this.adjustmentDialog) this.adjustmentDialog.disableClose = true;
     this.adjustmentProblem.set('');
     this.notice.set('');
     this.api
       .adjust(item.deal.id, { quantityDelta, reason: reason.trim() })
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.pending.set(false)),
+        finalize(() => {
+          this.pending.set(false);
+          if (this.adjustmentDialog) this.adjustmentDialog.disableClose = false;
+        }),
       )
       .subscribe({
         next: () => {
           if (this.request.value !== item.deal.id) return;
+          this.adjustmentDialog?.close();
           this.notice.set('Stock adjusted.');
           this.adjustment.reset();
           this.refresh();

@@ -1,6 +1,9 @@
 <section class="deal-page" [attr.aria-busy]="loading() || request().submitting || null">
   <header>
-    <h1>Checkout</h1>
+    <div>
+      <h1>Checkout</h1>
+      <p>All payments on DealDrop are simulated.</p>
+    </div>
     @if (checkout(); as current) {
       <a mat-button [routerLink]="['/my-reservations', current.reservation.id]"
         >Reservation details</a
@@ -141,7 +144,7 @@
                   </button>
                 }
               </div>
-              <button mat-flat-button type="submit">Pay now</button>
+              <button mat-flat-button type="submit">Submit test payment</button>
             </form>
           } @else if (loading()) {
             <p role="status">Checking reservation and payment status.</p>

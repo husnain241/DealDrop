@@ -4,7 +4,11 @@ import { placeholderRoute } from '../../shared/page-placeholder/page-placeholder
 
 export const staffRoutes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
-  placeholderRoute('dashboard', 'Dashboard'),
+  {
+    path: 'dashboard',
+    title: 'Dashboard | DealDrop',
+    loadComponent: () => import('./staff-dashboard').then((m) => m.StaffDashboard),
+  },
   {
     path: 'deals',
     title: 'Deal management | DealDrop',

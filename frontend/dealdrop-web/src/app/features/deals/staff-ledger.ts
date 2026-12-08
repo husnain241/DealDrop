@@ -13,16 +13,6 @@ import { DealApi, dealError, LedgerEntry, Page } from './deal-api';
   imports: [DatePipe, RouterLink, MatButtonModule, MatPaginatorModule, MatProgressSpinnerModule],
   templateUrl: './staff-ledger.html',
   styleUrls: ['./deal-ui.scss'],
-  styles: `
-    .ledger-entry {
-      display: grid;
-      gap: 0.8rem;
-    }
-    .ledger-entry p {
-      overflow-wrap: anywhere;
-      white-space: pre-wrap;
-    }
-  `,
 })
 export class StaffLedger {
   private readonly api = inject(DealApi);

@@ -1,6 +1,11 @@
 .auth-panel {
-  max-width: 34rem;
+  max-width: 30rem;
+  margin-block: clamp(0rem, 3vh, 2rem);
   margin-inline: auto;
+}
+
+.brand-mark {
+  margin-block-end: 1rem;
 }
 
 form {
@@ -15,8 +20,16 @@ form {
   gap: 0.75rem;
 }
 
+.actions button {
+  flex: 1;
+  min-height: 44px;
+}
+
 .notice {
   margin-block-start: 1rem;
+  padding: 0.75rem;
+  border-radius: var(--dd-radius);
+  background: var(--dd-elevated);
   color: var(--mat-sys-on-secondary-container);
 }
 

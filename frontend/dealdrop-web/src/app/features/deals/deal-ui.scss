@@ -14,6 +14,7 @@ dl {
 h1 {
   font-size: clamp(1.75rem, 4vw, 2.65rem);
   line-height: 1.15;
+  letter-spacing: -0.035em;
   overflow-wrap: anywhere;
 }
 h2 {
@@ -35,7 +36,8 @@ header p {
   padding: clamp(1rem, 2.5vw, 1.5rem);
   background: var(--mat-sys-surface);
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 0.875rem;
+  border-radius: var(--dd-radius-lg);
+  min-width: 0;
 }
 .notice {
   display: grid;
@@ -52,6 +54,7 @@ header p {
   gap: 0.5rem;
 }
 .price {
+  font-variant-numeric: tabular-nums;
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
@@ -71,9 +74,65 @@ header p {
   color: var(--mat-sys-on-surface-variant);
 }
 .facts dd {
+  font-variant-numeric: tabular-nums;
   margin: 0.15rem 0 0;
   overflow-wrap: anywhere;
 }
 mat-paginator {
-  border-radius: 0.75rem;
+  border-radius: var(--dd-radius);
+  border: 1px solid var(--dd-border);
+}
+
+.deal-page > a:first-child {
+  justify-self: start;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.filters label {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 100%;
+  color: var(--dd-secondary);
+  font-size: 0.875rem;
+}
+.filters :is(input, select) {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--dd-outline);
+  border-radius: 0.55rem;
+  background: var(--dd-elevated);
+  color: var(--dd-text);
+  font: inherit;
+}
+.table-region {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--dd-border);
+  border-radius: var(--dd-radius);
+  background: var(--dd-surface);
+}
+.table-region table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.table-region :is(th, td) {
+  padding: 0.7rem 0.85rem;
+  text-align: start;
+  vertical-align: top;
+}
+.table-region thead {
+  background: var(--dd-elevated);
+  color: var(--dd-secondary);
+}
+.table-region tbody tr + tr {
+  border-block-start: 1px solid var(--dd-border);
+}
+.table-region td {
+  overflow-wrap: anywhere;
 }

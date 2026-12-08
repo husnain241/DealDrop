@@ -4,17 +4,21 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { catchError, map, of, switchMap, tap } from 'rxjs';
+import { StatusBadge } from '../../shared/status-badge';
 import { DealApi } from '../deals/deal-api';
 import { Reservation, ReservationApi } from '../reservations/reservation-api';
 import { Order } from './payment-api';
 
 @Component({
   selector: 'app-order-summary',
-  imports: [CurrencyPipe, DatePipe, MatButtonModule, RouterLink],
+  imports: [CurrencyPipe, DatePipe, MatButtonModule, RouterLink, StatusBadge],
   styleUrls: ['../deals/deal-ui.scss', './checkout.scss'],
   template: `
     <article class="panel checkout-panel">
-      <h2>{{ title() ?? 'Deal order' }}</h2>
+      <header class="order-heading">
+        <h2>{{ title() ?? 'Deal order' }}</h2>
+        <app-status-badge tone="success">Confirmed</app-status-badge>
+      </header>
       <dl class="facts">
         <div>
           <dt>Order ID</dt>

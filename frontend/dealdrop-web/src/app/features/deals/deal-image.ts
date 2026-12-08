@@ -8,12 +8,16 @@ import { safeImageUrl } from './deal-rules';
       <img
         [src]="source"
         [alt]="title()"
-        loading="lazy"
+        [attr.loading]="priority() ? null : 'lazy'"
+        [attr.fetchpriority]="priority() ? 'high' : null"
         referrerpolicy="no-referrer"
         (error)="failed.set(source)"
       />
     } @else {
-      <div class="image-fallback">Image unavailable</div>
+      <div class="image-fallback">
+        <span aria-hidden="true">&#9671;</span>
+        Image unavailable
+      </div>
     }
   `,
   styles: `
@@ -31,13 +35,20 @@ import { safeImageUrl } from './deal-rules';
     }
     .image-fallback {
       display: grid;
-      place-items: center;
+      place-content: center;
+      justify-items: center;
+      gap: 0.35rem;
       color: var(--mat-sys-on-surface-variant);
+    }
+    .image-fallback span {
+      font-size: 2.5rem;
+      color: var(--dd-muted);
     }
   `,
 })
 export class DealImage {
   readonly source = input.required<string>();
+  readonly priority = input(false);
   readonly title = input('');
   protected readonly failed = signal<string | null>(null);
   protected readonly url = computed(() => {

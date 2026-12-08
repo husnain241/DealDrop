@@ -93,9 +93,19 @@ docker-compose.yml
 
 See the [implementation plan](implementation-plan.md#open-decisions) for unresolved design choices.
 
-The Angular application uses standalone customer and staff layouts in `frontend/dealdrop-web/src/app/layouts`. Lazy feature routes live in `features`, and reusable placeholder UI lives in `shared`. Angular HttpClient uses same-origin relative API paths under `/api/v1`. The development proxy targets the documented local API address.
+The Angular application uses standalone customer and staff layouts in `frontend/dealdrop-web/src/app/layouts`. Lazy feature routes live in `features`, and reusable presentation components live in `shared`. Angular HttpClient uses same-origin relative API paths under `/api/v1`. The development proxy targets the documented local API address.
 
 The authentication feature keeps the current account DTO and session status in Angular signals. Startup and protected route navigation check `/auth/me`. Login and logout bootstrap antiforgery before submitting and refresh it after the identity changes. Angular adds the standard XSRF header to same-origin mutations. The browser manages the server session cookie, and client code stores no credentials or tokens. Route guards and navigation use the current role for UX. The API enforces authorization independently.
+
+## Frontend design system
+
+`src/_design-tokens.scss` defines the dark surface, brand and semantic colors, font stack, spacing, radii, elevation, motion, focus and breakpoints. `src/styles.scss` maps those tokens to Angular Material dark roles through `mat.theme`, `mat.theme-overrides` and public component overrides. Filled buttons use dark text on emerald. Product images use the existing URL validation and a local fallback.
+
+The customer layout uses a sticky header on wider screens and wraps navigation on compact screens. The staff sidebar collapses to a disclosure on smaller screens. Feature pages share panel, notice, facts and action styles. Grids collapse as space narrows. Staff deals and stock ledger tables retain their column headings inside labeled, keyboard-scrollable regions.
+
+Shared badges pair semantic colors with text. The inventory summary displays API balances and shows available, held and sold stock as proportions. The storefront skeleton uses static placeholders and a status message. Material menus and dialogs manage keyboard focus, and both shells provide a skip link. Prices, inventory and timers use tabular numerals. Countdown text stays outside live regions to avoid announcements every second. Reduced-motion preferences disable presentation transitions.
+
+Catalog and staff deal filters operate on the current API page. Pagination, eligibility, countdown refresh, payment recovery and stock mutations use the existing API paths. The staff dashboard links to the available staff tools.
 
 ## Account and session lifecycle
 

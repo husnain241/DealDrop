@@ -25,47 +25,83 @@
       <button mat-stroked-button type="button" (click)="refresh()">Try again</button>
     </div>
   } @else if (result(); as page) {
-    @for (item of page.items; track item.deal.id) {
-      <article class="panel deal-row">
-        <div class="row-title">
-          <h2>{{ item.deal.title }}</h2>
-          <app-deal-status [status]="item.deal.status" />
-        </div>
-        <dl class="facts">
-          <div>
-            <dt>Prices</dt>
-            <dd class="price">
-              <strong>{{ item.deal.dealPrice | currency: item.deal.currency }}</strong>
-              <del>{{ item.deal.originalPrice | currency: item.deal.currency }}</del>
-            </dd>
-          </div>
-          <div>
-            <dt>Available / total</dt>
-            <dd>{{ item.inventory.availableStock }} / {{ item.inventory.totalStock }}</dd>
-          </div>
-          <div>
-            <dt>Starts</dt>
-            <dd>{{ item.deal.goLiveAt | date: 'medium' }}</dd>
-          </div>
-          <div>
-            <dt>Ends</dt>
-            <dd>{{ item.deal.endAt | date: 'medium' }}</dd>
-          </div>
-        </dl>
-        <div class="actions">
-          <a mat-button [routerLink]="['/staff/deals', item.deal.id]">View</a>
-          @if (actions(user(), item).edit) {
-            <a mat-stroked-button [routerLink]="['/staff/deals', item.deal.id, 'edit']">Edit</a>
-          }
-          @if (actions(user(), item).schedule) {
-            <app-schedule-deal [item]="item" (scheduled)="scheduled()" />
-          }
-        </div>
-      </article>
-    } @empty {
+    @if (page.totalCount) {
+      <div class="filters panel">
+        <label>
+          Search titles on this page
+          <input #search type="search" [value]="query()" (input)="query.set(search.value)" />
+        </label>
+        <label>
+          Status on this page
+          <select #status [value]="statusFilter()" (change)="statusFilter.set(status.value)">
+            <option value="">All statuses</option>
+            <option value="Draft">Draft</option>
+            <option value="Scheduled">Scheduled</option>
+            <option value="Live">Live</option>
+            <option value="SoldOut">Sold out</option>
+            <option value="Ended">Ended</option>
+          </select>
+        </label>
+      </div>
+    }
+    @if (visibleDeals().length) {
+      <div class="table-region" role="region" aria-label="Scrollable deal list" tabindex="0">
+        <table aria-label="Staff deals">
+          <thead>
+            <tr>
+              <th scope="col">Deal</th>
+              <th scope="col">Status</th>
+              <th scope="col">Price</th>
+              <th scope="col">Available / total</th>
+              <th scope="col">Schedule</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of visibleDeals(); track item.deal.id) {
+              @let allowed = actions(user(), item);
+              <tr>
+                <th scope="row">{{ item.deal.title }}</th>
+                <td><app-deal-status [status]="item.deal.status" /></td>
+                <td>
+                  <div class="price">
+                    <strong>{{ item.deal.dealPrice | currency: item.deal.currency }}</strong>
+                    <del>{{ item.deal.originalPrice | currency: item.deal.currency }}</del>
+                  </div>
+                </td>
+                <td>{{ item.inventory.availableStock }} / {{ item.inventory.totalStock }}</td>
+                <td>
+                  <small>Starts</small> {{ item.deal.goLiveAt | date: 'medium' }}<br />
+                  <small>Ends</small> {{ item.deal.endAt | date: 'medium' }}
+                </td>
+                <td>
+                  <div class="actions">
+                    <a mat-button [routerLink]="['/staff/deals', item.deal.id]">View</a>
+                    @if (allowed.edit) {
+                      <a mat-stroked-button [routerLink]="['/staff/deals', item.deal.id, 'edit']"
+                        >Edit</a
+                      >
+                    }
+                    @if (allowed.schedule) {
+                      <app-schedule-deal [item]="item" (scheduled)="scheduled()" />
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
       <div class="notice">
         <h2>No deals on this page</h2>
-        <p>Create a deal or choose another page.</p>
+        <p>
+          {{
+            query() || statusFilter()
+              ? 'Try another search, status, or page.'
+              : 'Create a deal or choose another page.'
+          }}
+        </p>
       </div>
     }
     @if (page.totalCount) {

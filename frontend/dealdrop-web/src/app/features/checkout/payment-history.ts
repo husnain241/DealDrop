@@ -5,14 +5,32 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { catchError, EMPTY, startWith, Subject, switchMap, tap } from 'rxjs';
+import { StatusBadge } from '../../shared/status-badge';
 import { Page } from '../deals/deal-api';
 import { Payment, PaymentApi, paymentError } from './payment-api';
 
 @Component({
   selector: 'app-payment-history',
-  imports: [CurrencyPipe, DatePipe, MatButtonModule, MatPaginatorModule, MatProgressSpinnerModule],
+  imports: [
+    CurrencyPipe,
+    DatePipe,
+    MatButtonModule,
+    MatPaginatorModule,
+    MatProgressSpinnerModule,
+    StatusBadge,
+  ],
   styleUrl: '../deals/deal-ui.scss',
-  styles: '.payment-history { display: grid; gap: 0.9rem; }',
+  styles: `
+    .payment-history,
+    article {
+      display: grid;
+      gap: 0.9rem;
+    }
+    article {
+      padding-block: 0.75rem;
+      border-block-start: 1px solid var(--dd-border);
+    }
+  `,
   template: `
     <section
       class="panel payment-history"
@@ -28,7 +46,18 @@ import { Payment, PaymentApi, paymentError } from './payment-api';
       } @else if (result(); as page) {
         @for (payment of page.items; track payment.id) {
           <article>
-            <h3>{{ payment.status }}</h3>
+            <h3>
+              <app-status-badge
+                [tone]="
+                  payment.status === 'Approved'
+                    ? 'success'
+                    : payment.status === 'Declined'
+                      ? 'danger'
+                      : 'warning'
+                "
+                >{{ payment.status }}</app-status-badge
+              >
+            </h3>
             <dl class="facts">
               <div>
                 <dt>Amount</dt>
