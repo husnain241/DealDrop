@@ -153,6 +153,10 @@ Pay uses the same key syntax as Reserve, with a separate per-Customer scope. The
 
 Payment reads return `id`, `reservationId`, `status`, `amount`, `currency`, `cardLastFour`, `createdAt`, and `completedAt`. Orders expose `id`, `reservationId`, `paymentAttemptId`, `totalAmount`, `currency`, and `createdAt`. Lists use the same paging contract as reservations. Each endpoint requires a Customer session and scopes records to that Customer. Pay also requires CSRF protection.
 
+An owned reservation with zero payment attempts returns `200` with `items: []` and `totalCount: 0`. A missing reservation and a reservation owned by another Customer both return `404 RESOURCE_NOT_FOUND`.
+
+Angular retrieves the reservation and payment history when checkout opens or reloads. It polls pending payments at three-second intervals and uses the resulting server state to show approval or decline. It resends an uncertain request only after the Customer chooses to retry. For that recovery, the current tab can retain the request key, mock scenario, and known payment ID. Payment requests send only the test card field. Before a payment exists, the displayed total comes from the reservation's quantity and unit price. The API determines the charged amount.
+
 The supplied endpoint list covers inventory, ledger and reconciliation. The contract for mandatory Admin analytics access remains open alongside the scope of optional staff analytics and date filtering.
 
 ## Browser authentication

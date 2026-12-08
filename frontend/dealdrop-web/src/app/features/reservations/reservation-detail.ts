@@ -17,9 +17,12 @@ import {
   Subject,
   switchMap,
   tap,
+  timer,
 } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { Deal, DealApi, Page } from '../deals/deal-api';
+import { PaymentHistory } from '../checkout/payment-history';
+import { PaymentRequests } from '../checkout/payment-requests';
 import { HistoryEntry, Reservation, ReservationApi, reservationError } from './reservation-api';
 import { canCancel, remainingHold, statusLabel } from './reservation-rules';
 import { HoldClock, refreshHeld, ReservationBadge } from './reservation-ui';
@@ -51,6 +54,7 @@ class CancelReservationDialog {}
     MatProgressSpinnerModule,
     MatDialogModule,
     ReservationBadge,
+    PaymentHistory,
   ],
   templateUrl: './reservation-detail.html',
   styleUrls: ['../deals/deal-ui.scss', './reservations.scss'],
@@ -59,6 +63,7 @@ export class ReservationDetail {
   private readonly api = inject(ReservationApi);
   private readonly deals = inject(DealApi);
   private readonly dialog = inject(MatDialog);
+  private readonly paymentRequests = inject(PaymentRequests);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly staff = this.route.snapshot.data['staff'] === true;
@@ -142,7 +147,11 @@ export class ReservationDetail {
         switchMap((id) => {
           const fetch = () => this.api.get(id, this.staff);
           return fetch().pipe(
-            expand((result) => refreshHeld(result, [result.data], fetch)),
+            expand((result) =>
+              !this.staff && result.data.status === 'PaymentPending'
+                ? timer(3000).pipe(switchMap(fetch))
+                : refreshHeld(result, [result.data], fetch),
+            ),
             catchError((error: unknown) => {
               this.error.set(reservationError(error));
               this.item.set(null);
@@ -180,9 +189,20 @@ export class ReservationDetail {
     this.loadHistory();
   }
 
+  protected paymentInProgress(item: Reservation): boolean {
+    const user = this.user();
+    return !!user && !!this.paymentRequests.state(user, item.id).intent;
+  }
+
   protected cancel(): void {
     const item = this.item();
-    if (this.staff || this.busy() || !item || !canCancel(this.user(), item, this.clock.now()))
+    if (
+      this.staff ||
+      this.busy() ||
+      !item ||
+      this.paymentInProgress(item) ||
+      !canCancel(this.user(), item, this.clock.now())
+    )
       return;
     this.busy.set(true);
     this.mutationError.set('');
@@ -192,7 +212,9 @@ export class ReservationDetail {
       .afterClosed()
       .pipe(
         switchMap((confirmed) =>
-          confirmed && this.request.value === item.id ? this.api.cancel(item.id) : EMPTY,
+          confirmed && this.request.value === item.id && !this.paymentInProgress(item)
+            ? this.api.cancel(item.id)
+            : EMPTY,
         ),
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.busy.set(false)),

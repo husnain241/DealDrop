@@ -62,6 +62,7 @@ describe('DealDrop routing and navigation', () => {
     expect(fixture.nativeElement.querySelector('main h1').textContent).toBe('Deals');
     expect(fixture.nativeElement.querySelector('nav a[href="/login"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('nav a[href="/my-reservations"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('nav a[href="/my-orders"]')).toBeNull();
   });
 
   it('waits for session verification and redirects anonymous users with an internal return URL', async () => {
@@ -85,6 +86,7 @@ describe('DealDrop routing and navigation', () => {
       'Reservation details',
     );
     expect(harness.routeNativeElement?.querySelector('nav a[href="/account"]')).toBeTruthy();
+    expect(harness.routeNativeElement?.querySelector('nav a[href="/my-orders"]')).toBeTruthy();
     expect(harness.routeNativeElement?.querySelector('nav a[href="/login"]')).toBeNull();
     user.set(null);
     await harness.navigateByUrl('/checkout/another-id');
@@ -97,6 +99,8 @@ describe('DealDrop routing and navigation', () => {
     expect(TestBed.inject(Router).url).toBe('/staff/dashboard');
     expect(harness.routeNativeElement?.querySelector('nav a[href="/staff/users"]')).toBeNull();
     expect(harness.routeNativeElement?.querySelector('nav a[href="/staff/deals"]')).toBeTruthy();
+    await harness.navigateByUrl('/my-orders');
+    expect(TestBed.inject(Router).url).toBe('/staff/dashboard');
   });
 
   it('shows Admin user management and the staff stock ledger route', async () => {
@@ -117,6 +121,7 @@ describe('DealDrop routing and navigation', () => {
     expect(destination('/my-reservations/sample?tab=history')).toBe(
       '/my-reservations/sample?tab=history',
     );
+    expect(destination('/my-orders/order')).toBe('/my-orders/order');
     for (const url of [
       'https://example.test/',
       '//example.test/',

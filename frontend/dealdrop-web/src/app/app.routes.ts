@@ -34,6 +34,13 @@ export const routes: Routes = [
           import('./features/checkout/checkout.routes').then((m) => m.checkoutRoutes),
       },
       {
+        path: 'my-orders',
+        canActivate: [requireRole('Customer')],
+        canActivateChild: [requireRole('Customer')],
+        loadChildren: () =>
+          import('./features/checkout/checkout.routes').then((m) => m.orderRoutes),
+      },
+      {
         path: 'account',
         title: 'Account | DealDrop',
         canActivate: [requireRole('Customer', 'DealManager', 'Admin')],

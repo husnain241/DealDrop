@@ -105,14 +105,24 @@
         @if (current.status === 'Held') {
           <span class="countdown">{{ countdown(current, clock.now()) }}</span>
         }
-        @if (!staff && canCancel(user(), current, clock.now())) {
-          <button mat-stroked-button type="button" (click)="cancel()" [disabled]="busy()">
-            Cancel reservation
-          </button>
+        @if (!staff) {
+          @if (current.status === 'PaymentPending' || paymentInProgress(current)) {
+            <a mat-flat-button [routerLink]="['/checkout', current.id]">Check payment status</a>
+          } @else if (current.status === 'Confirmed') {
+            <a mat-flat-button [routerLink]="['/checkout', current.id]">View payment</a>
+          } @else if (canCancel(user(), current, clock.now())) {
+            @if (!busy()) {
+              <a mat-flat-button [routerLink]="['/checkout', current.id]">Proceed to Checkout</a>
+            }
+            <button mat-stroked-button type="button" (click)="cancel()" [disabled]="busy()">
+              Cancel reservation
+            </button>
+          }
         }
       </div>
     </article>
     @if (!staff) {
+      <app-payment-history [reservationId]="current.id" [revision]="current.updatedAt" />
       <section
         class="panel timeline"
         aria-labelledby="history-title"
