@@ -1,0 +1,22 @@
+.reservation-card,
+.timeline {
+  display: grid;
+  gap: 0.9rem;
+}
+.identifier {
+  overflow-wrap: anywhere;
+  font-size: 0.86em;
+}
+.countdown {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.timeline-row {
+  display: grid;
+  gap: 0.45rem;
+  padding-block: 0.75rem;
+  border-block-end: 1px solid var(--mat-sys-outline-variant);
+}
+.timeline-row p {
+  overflow-wrap: anywhere;
+}

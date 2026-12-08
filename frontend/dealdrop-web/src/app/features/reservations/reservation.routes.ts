@@ -1,7 +1,14 @@
 import { Routes } from '@angular/router';
-import { placeholderRoute } from '../../shared/page-placeholder/page-placeholder';
 
 export const reservationRoutes: Routes = [
-  placeholderRoute('', 'My reservations'),
-  placeholderRoute(':id', 'Reservation details'),
+  {
+    path: '',
+    title: 'My reservations | DealDrop',
+    loadComponent: () => import('./reservation-list').then((m) => m.ReservationList),
+  },
+  {
+    path: ':id',
+    title: 'Reservation details | DealDrop',
+    loadComponent: () => import('./reservation-detail').then((m) => m.ReservationDetail),
+  },
 ];

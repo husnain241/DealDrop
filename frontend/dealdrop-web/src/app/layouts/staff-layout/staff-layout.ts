@@ -17,6 +17,9 @@ import { AuthService } from '../../features/auth/auth.service';
           <a routerLink="/staff/deals" routerLinkActive="active" ariaCurrentWhenActive="page"
             >Deal management</a
           >
+          <a routerLink="/staff/reservations" routerLinkActive="active" ariaCurrentWhenActive="page"
+            >Reservations</a
+          >
           @if (user()?.role === 'Admin') {
             <a routerLink="/staff/users" routerLinkActive="active" ariaCurrentWhenActive="page"
               >User management</a

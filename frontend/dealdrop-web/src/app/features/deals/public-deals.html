@@ -97,4 +97,7 @@
       />
     }
   }
+  @if (id(); as dealId) {
+    <app-reserve-panel [dealId]="dealId" [deal]="view()?.deals?.[0]" />
+  }
 </section>

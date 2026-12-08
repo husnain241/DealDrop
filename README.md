@@ -15,7 +15,7 @@ DealDrop is a single-company flash-deal reservation platform. Staff schedule lim
 
 ## Development status
 
-The backend includes API, Worker and PaymentMock hosts, a domain model, and PostgreSQL persistence with separate initial migrations. Angular provides authentication, public deal browsing, and staff deal management with inventory and ledger views. Reservation, checkout, and other staff management pages remain placeholders. Docker Compose brings up the application hosts and supporting services for local development.
+The backend includes API, Worker and PaymentMock hosts, a domain model, and PostgreSQL persistence with separate initial migrations. Angular provides authentication, public deal browsing, customer holds and reservation history, and staff deal and reservation management. Docker Compose brings up the application hosts and supporting services for local development.
 
 ## Run the development stack
 
@@ -140,9 +140,17 @@ npm start -- --ssl --ssl-cert "$env:NODE_EXTRA_CA_CERTS" --ssl-key (Join-Path $t
 
 Open `https://localhost:4200` for the customer area or `https://localhost:4200/staff` for the staff area. In a separate terminal, start the main API with the command above. The Angular development server forwards relative `/api/v1` requests to `https://localhost:7080`. Node uses the exported localhost certificate to verify the API certificate in this terminal.
 
-From `frontend/dealdrop-web`, run `npm run build` for a production build or `npm test -- --watch=false` for the foundation tests.
+From `frontend/dealdrop-web`, run `npm run build` for a production build or `npm test -- --watch=false` for the Angular tests.
 
 The same-origin HTTPS proxy supports Secure, HttpOnly, SameSite session cookies and Angular's antiforgery header conventions. The API enforces authorization. Browser storage must remain free of authentication credentials.
+
+## Manage reservations
+
+Sign in as a Customer and open a live deal. Choose a quantity and select **Reserve now**. **My Reservations** shows the hold, its price and expiry, and its event history. You can cancel an eligible hold from its detail page. The countdown uses server time when available and refreshes the reservation at the deadline. The API and Worker determine when inventory becomes available again.
+
+If a reservation response is interrupted, select **Retry reservation** to submit the same quantity with the original idempotency key. The pending request stays in memory while the tab stays open. After a full reload, check **My Reservations** before making a new request.
+
+Under **Staff → Reservations**, Admins can view all holds and Deal Managers can view reservations for their own deals. Both lists use the API's pagination. Staff reservation pages are read-only.
 
 ## Documentation
 

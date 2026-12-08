@@ -25,7 +25,19 @@ export const staffRoutes: Routes = [
     title: 'Deal details | DealDrop',
     loadComponent: () => import('../deals/staff-deal-detail').then((m) => m.StaffDealDetail),
   },
-  placeholderRoute('reservations', 'Reservations'),
+  {
+    path: 'reservations',
+    title: 'Reservations | DealDrop',
+    data: { staff: true },
+    loadComponent: () => import('../reservations/reservation-list').then((m) => m.ReservationList),
+  },
+  {
+    path: 'reservations/:id',
+    title: 'Reservation details | DealDrop',
+    data: { staff: true },
+    loadComponent: () =>
+      import('../reservations/reservation-detail').then((m) => m.ReservationDetail),
+  },
   {
     path: 'deals/:id/ledger',
     title: 'Stock ledger | DealDrop',
