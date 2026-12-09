@@ -1,5 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+﻿import { Component, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -7,6 +7,12 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { authError } from './auth-errors';
 import { loginDestination } from './auth.guards';
+import {
+  matchingPassword,
+  validateEmail,
+  validateLength,
+  validateName,
+} from './account-validators';
 import { AuthService } from './auth.service';
 
 @Component({
@@ -75,26 +81,4 @@ export class AuthPage {
       this.pending.set(false);
     }
   }
-}
-
-function validateName({ value }: AbstractControl<string>) {
-  const name = value.trim();
-  return name && name.length <= 120 && !/\p{Cc}/u.test(name) ? null : { name: true };
-}
-
-function validateEmail({ value }: AbstractControl<string>) {
-  const email = value.trim();
-  return email.length <= 254 && /^[^\s@]+@[^\s@]+$/u.test(email) ? null : { email: true };
-}
-
-function validateLength(minimum: number) {
-  return ({ value }: AbstractControl<string>) => {
-    const length = Array.from(value).length;
-    return length >= minimum && length <= 128 ? null : { passwordLength: true };
-  };
-}
-
-function matchingPassword(control: AbstractControl<string>) {
-  const password = control.parent?.get('password')?.value;
-  return password === undefined || control.value === password ? null : { mismatch: true };
 }

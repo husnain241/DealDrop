@@ -9,6 +9,7 @@ import { appConfig } from './app.config';
 import { loginDestination } from './features/auth/auth.guards';
 import { Account, AuthService, Role } from './features/auth/auth.service';
 import { DealApi } from './features/deals/deal-api';
+import { UsersApi } from './features/users/users-api';
 import { ReservationApi } from './features/reservations/reservation-api';
 
 describe('DealDrop routing and navigation', () => {
@@ -31,6 +32,10 @@ describe('DealDrop routing and navigation', () => {
       providers: [
         ...appConfig.providers,
         { provide: AuthService, useValue: { user, state, checkSession } },
+        {
+          provide: UsersApi,
+          useValue: { list: () => of({ items: [], page: 1, pageSize: 20, totalCount: 0 }) },
+        },
         {
           provide: ReservationApi,
           useValue: { get: () => throwError(() => new Error('Unavailable')) },
@@ -97,6 +102,8 @@ describe('DealDrop routing and navigation', () => {
     expect(document.querySelector('[role="menu"]')?.textContent).toContain('Log out');
     expect(harness.routeNativeElement?.querySelector('nav a[href="/my-orders"]')).toBeTruthy();
     expect(harness.routeNativeElement?.querySelector('nav a[href="/login"]')).toBeNull();
+    await harness.navigateByUrl('/staff/users');
+    expect(TestBed.inject(Router).url).toBe('/deals');
     user.set(null);
     await harness.navigateByUrl('/checkout/another-id');
     expect(TestBed.inject(Router).url).toMatch(/^\/login\?/);
@@ -115,8 +122,10 @@ describe('DealDrop routing and navigation', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     const navigation = harness.routeNativeElement!.querySelector('#staff-navigation');
     expect(navigation?.classList.contains('expanded')).toBe(true);
-    await harness.navigateByUrl('/my-orders');
-    expect(TestBed.inject(Router).url).toBe('/staff/dashboard');
+    for (const path of ['/staff/users/create', '/staff/users/example', '/my-orders']) {
+      await harness.navigateByUrl(path);
+      expect(TestBed.inject(Router).url).toBe('/staff/dashboard');
+    }
   });
 
   it('shows Admin user management and the staff stock ledger route', async () => {

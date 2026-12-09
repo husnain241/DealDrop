@@ -1,0 +1,66 @@
+﻿<section class="deal-page" [attr.aria-busy]="pending()">
+  <a mat-button routerLink="/staff/users">Back to users</a>
+  <header>
+    <div>
+      <h1>Create staff account</h1>
+      <p>The new account can sign in after creation.</p>
+    </div>
+  </header>
+  <form class="panel" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <mat-form-field appearance="outline">
+      <mat-label>Full name</mat-label>
+      <input matInput formControlName="fullName" autocomplete="off" required />
+      <mat-error>Enter a full name of 1 to 120 characters.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Email</mat-label>
+      <input matInput formControlName="email" type="email" autocomplete="off" required />
+      <mat-error>Enter a valid email address.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Role</mat-label>
+      <mat-select formControlName="role" required>
+        @for (option of roles; track option.value) {
+          <mat-option [value]="option.value">{{ option.label }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Password</mat-label>
+      <input
+        matInput
+        formControlName="password"
+        type="password"
+        autocomplete="new-password"
+        (input)="form.controls.confirmation.updateValueAndValidity()"
+        required
+      />
+      <mat-hint>Use 15 to 128 characters.</mat-hint>
+      <mat-error>Enter a password of 15 to 128 characters.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Confirm password</mat-label>
+      <input
+        matInput
+        formControlName="confirmation"
+        type="password"
+        autocomplete="new-password"
+        required
+      />
+      <mat-error>{{
+        form.controls.confirmation.hasError('required')
+          ? 'Confirm the password.'
+          : 'The passwords must match.'
+      }}</mat-error>
+    </mat-form-field>
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+    <div class="actions">
+      <button mat-flat-button type="submit" [disabled]="pending()">Create staff account</button>
+      @if (pending()) {
+        <mat-spinner diameter="22" aria-label="Creating staff account" />
+      }
+    </div>
+  </form>
+</section>
