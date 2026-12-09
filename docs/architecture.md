@@ -134,3 +134,9 @@ The Worker defaults to checking up to 100 due deals every five seconds. Each dea
 Deal lifecycle, reservation expiration, and reconciliation run independently. Each poll creates and disposes its own DI scope and waits for completion before scheduling the next poll. A failed poll adds exponential delay capped at the greater of 60 seconds and its configured interval. A successful poll restores the normal interval. Host shutdown cancels both waits and in-flight work. Compose gives the Worker 30 seconds to stop, and its health probe checks process liveness.
 
 Angular deal routes call these endpoints through one typed service. Staff mutations bootstrap antiforgery through the existing auth service. The application uses backend paging and the current session role to display eligible actions. Public countdowns use the response `Date` header when available and re-query the API at lifecycle boundaries and at least every 30 seconds during active browsing. The API determines public visibility and valid transitions.
+
+### Staff analytics
+
+The staff analytics controller applies the existing staff policy. Application validates the filters, evaluates ratios, and handles out-of-scope selections. Infrastructure reuses the deal ownership rule and runs one parameterized PostgreSQL SELECT for a consistent snapshot. Deal, reservation, payment-attempt, and order aggregates retain their own grains so multiple attempts cannot multiply order revenue. Analytics reads use the existing runtime database privileges and acquire no row locks.
+
+Angular shares the same analytics view between the staff dashboard and deal details. The Material date range maps calendar days to UTC bounds. Lightweight CSS charts pair with expandable data tables, and currency amounts keep their decimal-string precision in labels. [Analytics API contract](api-design.md#staff-analytics)
