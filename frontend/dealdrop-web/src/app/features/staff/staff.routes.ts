@@ -53,6 +53,11 @@ export const staffRoutes: Routes = [
     loadComponent: () => import('../deals/staff-reconciliation').then((m) => m.StaffReconciliation),
   },
   {
+    path: 'deals/:id/analytics',
+    title: 'Deal analytics | DealDrop',
+    loadComponent: () => import('../analytics/staff-analytics').then((m) => m.StaffAnalytics),
+  },
+  {
     path: 'users',
     canActivateChild: [requireRole('Admin')],
     children: [

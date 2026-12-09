@@ -1,7 +1,8 @@
-import { HttpClient, HttpErrorResponse, HttpResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams, HttpResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { catchError, defer, map, Observable, switchMap, throwError } from 'rxjs';
 import { AuthService, Role } from '../auth/auth.service';
+import type { AnalyticsFilters, AnalyticsReport } from '../analytics/analytics-models';
 
 export type DealStatus = 'Draft' | 'Scheduled' | 'Live' | 'SoldOut' | 'Ended';
 
@@ -162,6 +163,15 @@ export class DealApi {
     return this.staffRequest(
       this.http.get<InventoryReconciliation>(itemPath(staffPath, id) + '/inventory/reconciliation'),
     );
+  }
+
+  analytics(id: string | null, filters: AnalyticsFilters): Observable<AnalyticsReport> {
+    const path = id ? itemPath(staffPath, id) + '/analytics' : '/api/v1/staff/analytics/overview';
+    let params = new HttpParams();
+    for (const [name, value] of Object.entries(filters)) {
+      if (value) params = params.set(name, value);
+    }
+    return this.staffRequest(this.http.get<AnalyticsReport>(path, { params }));
   }
 
   adjust(id: string, input: StockAdjustment): Observable<StaffDeal> {

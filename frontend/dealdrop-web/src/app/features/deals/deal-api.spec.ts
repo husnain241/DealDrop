@@ -71,6 +71,32 @@ describe('Deal API', () => {
     expect(clearSession).toHaveBeenCalledOnce();
   });
 
+  it('uses the analytics routes and preserves UTC filters for overview and deal reads', async () => {
+    const allDeals = firstValueFrom(api.analytics(null, { dealId: undefined }));
+    http.expectOne({ method: 'GET', url: '/api/v1/staff/analytics/overview' }).flush({});
+    await allDeals;
+
+    const id = '674fa625-9a81-49fd-a087-e4e029d68f27';
+    const from = '2026-12-01T00:00:00.000Z';
+    const to = '2026-12-10T00:00:00.000Z';
+    const filtered = firstValueFrom(api.analytics(null, { dealId: id, from, to, status: 'Live' }));
+    const overview = http.expectOne((req) => req.url === '/api/v1/staff/analytics/overview');
+    expect(overview.request.params.get('dealId')).toBe(id);
+    expect(overview.request.params.get('from')).toBe(from);
+    expect(overview.request.params.get('to')).toBe(to);
+    expect(overview.request.params.get('status')).toBe('Live');
+    overview.flush({});
+    await filtered;
+
+    const detail = firstValueFrom(api.analytics(id, { from, to, granularity: 'week' }));
+    const deal = http.expectOne((req) => req.url === `/api/v1/staff/deals/${id}/analytics`);
+    expect(deal.request.method).toBe('GET');
+    expect(deal.request.params.keys().sort()).toEqual(['from', 'granularity', 'to']);
+    deal.flush({});
+    await detail;
+    expect(csrf).not.toHaveBeenCalled();
+  });
+
   it('bootstraps CSRF before sending an empty schedule POST or a typed adjustment', async () => {
     document.cookie = 'XSRF-TOKEN=xsrf-test; Path=/';
     const scheduled = firstValueFrom(api.schedule('sample'));

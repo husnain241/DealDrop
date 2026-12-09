@@ -2,19 +2,20 @@ import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../auth/auth.service';
+import { StaffAnalytics } from '../analytics/staff-analytics';
 
 @Component({
   selector: 'app-staff-dashboard',
-  imports: [MatButtonModule, RouterLink],
+  imports: [MatButtonModule, RouterLink, StaffAnalytics],
   styleUrl: '../deals/deal-ui.scss',
   template: `
     <section class="deal-page">
       <header>
         <div>
           <h1>Dashboard</h1>
-          <p>Manage flash sales and monitor reservations.</p>
         </div>
       </header>
+      <app-staff-analytics />
       <div class="tools">
         <section class="panel">
           <h2>Deal management</h2>
