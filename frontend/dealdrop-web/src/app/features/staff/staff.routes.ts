@@ -48,7 +48,27 @@ export const staffRoutes: Routes = [
     loadComponent: () => import('../deals/staff-ledger').then((m) => m.StaffLedger),
   },
   placeholderRoute('deals/:id/reconciliation', 'Reconciliation'),
-  { ...placeholderRoute('users', 'User management'), canActivate: [requireRole('Admin')] },
+  {
+    path: 'users',
+    canActivateChild: [requireRole('Admin')],
+    children: [
+      {
+        path: '',
+        title: 'User management | DealDrop',
+        loadComponent: () => import('../users/user-list').then((m) => m.UserList),
+      },
+      {
+        path: 'create',
+        title: 'Create staff account | DealDrop',
+        loadComponent: () => import('../users/create-staff').then((m) => m.CreateStaff),
+      },
+      {
+        path: ':id',
+        title: 'User details | DealDrop',
+        loadComponent: () => import('../users/user-detail').then((m) => m.UserDetail),
+      },
+    ],
+  },
   placeholderRoute('stock-ledger', 'Stock ledger', 'Choose a deal to view its stock ledger.', {
     url: '/staff/deals',
     label: 'Go to deal management',
