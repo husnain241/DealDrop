@@ -66,6 +66,8 @@ Admin may adjust stock on Draft, Scheduled, Live or SoldOut deals. Published dea
 
 Create the initial Held history entry with a null previous status. Update deal state in the same stock transaction when a movement crosses the sold-out threshold. The end deadline takes precedence over activation or reopening. Run reconciliation against a consistent database snapshot of balances and ledger totals so concurrent commits cannot create a false discrepancy.
 
+Reconciliation compares each actual balance against all ledger movements, using actual minus expected for differences. It checks that the actual inventory row exists, quantities are non-negative, total equals available plus held plus sold, and the ledger contains exactly one initial stock movement. Compare actual held stock with the sum of quantities in Held and PaymentPending reservations, including past-deadline holds until release commits. Compare actual sold stock with the sum in Confirmed reservations. The report leaves all source records intact. Investigate drift between the ledger, reservations, and balances as a data integrity issue. Use the existing Admin adjustment workflow for approved changes to available stock.
+
 ## Transactions and recovery
 
 Use PostgreSQL Read Committed and `SELECT FOR UPDATE`. All inventory writers lock the deal row. Acquire locks in order: idempotency record when applicable, deal, reservation, payment attempt. Use deterministic ordering within each type. After acquisition, validate timing with `clock_timestamp()`, state, stock and customer allocation. Use bounded whole-transaction deadlock retries with the same idempotency keys.
