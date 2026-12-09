@@ -1,7 +1,8 @@
 .deal-page {
   display: grid;
-  gap: 1.25rem;
-  max-width: 75rem;
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 90rem;
   margin-inline: auto;
 }
 h1,
@@ -63,6 +64,26 @@ header p {
 .price del {
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.9rem;
+}
+.countdown {
+  width: fit-content;
+  padding: 0.18rem 0.55rem;
+  border: 1px solid rgb(250 204 21 / 30%);
+  border-radius: 0.45rem;
+  background: rgb(250 204 21 / 10%);
+  color: var(--dd-gold);
+  font-size: 0.84rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.discount {
+  padding: 0.16rem 0.6rem;
+  border: 1px solid rgb(250 204 21 / 30%);
+  border-radius: 2rem;
+  background: rgb(250 204 21 / 10%);
+  color: var(--dd-gold);
+  font-weight: 700;
+  font-size: 0.82rem;
 }
 .facts {
   display: grid;

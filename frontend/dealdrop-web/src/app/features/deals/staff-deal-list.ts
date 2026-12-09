@@ -8,6 +8,7 @@ import { RouterLink } from '@angular/router';
 import { BehaviorSubject, catchError, EMPTY, switchMap, tap } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { DealApi, dealError, Page, StaffDeal } from './deal-api';
+import { DealImage } from './deal-image';
 import { staffActions } from './deal-rules';
 import { DealStatus } from './deal-status';
 import { ScheduleAction } from './schedule-action';
@@ -21,6 +22,7 @@ import { ScheduleAction } from './schedule-action';
     MatButtonModule,
     MatPaginatorModule,
     MatProgressSpinnerModule,
+    DealImage,
     DealStatus,
     ScheduleAction,
   ],
@@ -28,8 +30,20 @@ import { ScheduleAction } from './schedule-action';
   styleUrls: ['./deal-ui.scss'],
   styles: `
     th[scope='row'] {
-      min-width: 10rem;
+      min-width: 14rem;
       overflow-wrap: anywhere;
+    }
+    .deal-cell {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+    }
+    .deal-thumb {
+      width: 4.5rem;
+      flex-shrink: 0;
+      border: 1px solid var(--dd-border);
+      border-radius: 0.5rem;
+      --dd-image-padding: 0.25rem;
     }
     td:last-child {
       min-width: 11rem;

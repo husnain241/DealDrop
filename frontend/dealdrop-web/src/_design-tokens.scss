@@ -25,8 +25,9 @@ $editor: 60rem;
   --dd-shadow: 0 16px 40px rgb(0 0 0 / 26%);
   --dd-motion: 180ms ease;
   --dd-focus: #6ee7b7;
+  --dd-image-surface: #16171c;
   --dd-space: 0.5rem;
-  --dd-gutter: clamp(1rem, 4vw, 3rem);
-  --dd-width: 80rem;
+  --dd-gutter: clamp(1rem, 2.5vw, 2rem);
+  --dd-width: 90rem;
   --dd-font: #{$font};
 }

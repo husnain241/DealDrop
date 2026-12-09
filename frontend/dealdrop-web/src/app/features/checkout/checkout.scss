@@ -22,8 +22,9 @@
 
 .checkout-panel app-deal-image {
   width: 100%;
-  max-width: 21rem;
-  border-radius: 0.65rem;
+  max-width: 24rem;
+  border: 1px solid var(--dd-border);
+  border-radius: var(--dd-radius);
 }
 
 .checkout-total,

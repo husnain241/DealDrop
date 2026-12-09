@@ -61,7 +61,16 @@
             @for (item of visibleDeals(); track item.deal.id) {
               @let allowed = actions(user(), item);
               <tr>
-                <th scope="row">{{ item.deal.title }}</th>
+                <th scope="row">
+                  <div class="deal-cell">
+                    <app-deal-image
+                      class="deal-thumb"
+                      [source]="item.deal.imageUrl"
+                      [title]="item.deal.title"
+                    />
+                    <span>{{ item.deal.title }}</span>
+                  </div>
+                </th>
                 <td><app-deal-status [status]="item.deal.status" /></td>
                 <td>
                   <div class="price">

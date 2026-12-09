@@ -21,19 +21,31 @@ import { Component } from '@angular/core';
     }
     .cards {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-      gap: 1.15rem;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.5rem;
+    }
+    @media (max-width: 64rem) {
+      .cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.25rem;
+      }
+    }
+    @media (max-width: 40rem) {
+      .cards {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1rem;
+      }
     }
     .card {
       overflow: hidden;
-      padding-block-end: 1rem;
+      padding-block-end: 1.25rem;
       border: 1px solid var(--dd-border);
       border-radius: var(--dd-radius-lg);
       background: var(--dd-surface);
     }
     .image {
       aspect-ratio: 4 / 3;
-      background: var(--dd-elevated);
+      background: var(--dd-image-surface, #16171c);
     }
     .line {
       height: 0.75rem;
@@ -47,5 +59,5 @@ import { Component } from '@angular/core';
   `,
 })
 export class CatalogSkeleton {
-  protected readonly cards = [1, 2, 3];
+  protected readonly cards = [1, 2, 3, 4, 5, 6];
 }
