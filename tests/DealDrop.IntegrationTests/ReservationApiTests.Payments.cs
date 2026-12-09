@@ -90,6 +90,9 @@ public sealed partial class ReservationApiTests
         Assert.Equal(payment, Assert.Single((await BodyAsync<ReservationPage<PaymentDto>>(attempts, 200)).Items));
         using var orders = await customer.GetAsync("/api/v1/orders/me");
         var order = Assert.Single((await BodyAsync<ReservationPage<OrderDto>>(orders, 200)).Items);
+        Assert.Equal("Test deal", order.DealTitle);
+        Assert.Equal(1, order.Quantity);
+        Assert.Equal(15m, order.UnitPrice);
         Assert.Equal((hold, payment.Id, 15m, "USD"), (order.ReservationId, order.PaymentAttemptId, order.TotalAmount, order.Currency));
         using var orderDetail = await customer.GetAsync($"/api/v1/orders/{order.Id}");
         Assert.Equal(order, await BodyAsync<OrderDto>(orderDetail, 200));

@@ -54,11 +54,15 @@ public sealed class DealManagementTests(PostgreSqlFixture postgres) : IClassFixt
         Assert.Equal(TimeSpan.Zero, created.CreatedAt.Offset);
         var id = created.Deal.Id;
 
-        var ledger = await ReadAsync<DealPage<LedgerEntryDto>>(await manager.GetAsync($"{Staff}/{id}/ledger?pageSize=1"));
+        var ledger = await ReadAsync<LedgerPageDto>(await manager.GetAsync($"{Staff}/{id}/ledger?pageSize=1"));
         var entry = Assert.Single(ledger.Items);
         Assert.Equal("InitialStock", entry.MovementType);
         Assert.Equal(owner, entry.ActorUserId);
+        Assert.Equal("Deal reviewer", entry.ActorName);
+        Assert.Equal(BusinessRoles.DealManager, entry.ActorRole);
         Assert.Equal(0, entry.TotalDelta);
+        Assert.Equal(created.Deal.Title, ledger.DealTitle);
+        Assert.Equal(created.Inventory, ledger.Inventory);
         Assert.Equal(created.Inventory, await ReadAsync<InventoryDto>(await manager.GetAsync($"{Staff}/{id}/inventory")));
 
         using var hidden = await visitor.GetAsync($"{Public}/{id}");

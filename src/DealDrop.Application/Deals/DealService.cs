@@ -22,7 +22,7 @@ public sealed class DealService(IDealStore store)
     public async Task<InventoryDto> GetInventoryAsync(Guid id, DealActor actor, CancellationToken cancellationToken) =>
         (await store.GetAsync(id, actor, cancellationToken)).ToInventory();
 
-    public Task<DealPage<LedgerEntryDto>> GetLedgerAsync(Guid id, DealActor actor, int page, int pageSize,
+    public Task<LedgerPageDto> GetLedgerAsync(Guid id, DealActor actor, int page, int pageSize,
         CancellationToken cancellationToken) =>
         store.LedgerAsync(id, actor, DealPaging.Validate(page, pageSize), cancellationToken);
 

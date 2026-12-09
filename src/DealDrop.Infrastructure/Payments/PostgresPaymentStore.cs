@@ -192,17 +192,17 @@ internal sealed class PostgresPaymentStore(DealDropDbContext database, IOptions<
     }
 
     public async Task<OrderDto> GetOrderAsync(Guid id, Guid customerId, CancellationToken cancellationToken) =>
-        ToOrderDto(await OwnedOrders(customerId).SingleOrDefaultAsync(item => item.Id == id, cancellationToken)
-            ?? throw PaymentResourceMissing());
+        (await OwnedOrders(customerId).SingleOrDefaultAsync(item => item.Order.Id == id, cancellationToken)
+            ?? throw PaymentResourceMissing()).ToDto();
 
     public async Task<ReservationPage<OrderDto>> ListOrdersAsync(Guid customerId, ReservationPaging paging,
         CancellationToken cancellationToken)
     {
         var query = OwnedOrders(customerId);
         var total = await query.CountAsync(cancellationToken);
-        var rows = await query.OrderByDescending(item => item.CreatedAt).ThenBy(item => item.Id)
+        var rows = await query.OrderByDescending(item => item.Order.CreatedAt).ThenBy(item => item.Order.Id)
             .Skip(paging.Offset).Take(paging.PageSize).ToListAsync(cancellationToken);
-        return new(rows.Select(ToOrderDto).ToArray(), paging.Page, paging.PageSize, total);
+        return new(rows.Select(row => row.ToDto()).ToArray(), paging.Page, paging.PageSize, total);
     }
 
     private IQueryable<Reservation> OwnedReservations(Guid customerId) =>
@@ -211,8 +211,28 @@ internal sealed class PostgresPaymentStore(DealDropDbContext database, IOptions<
     private IQueryable<PaymentAttempt> OwnedPayments(Guid customerId) => database.PaymentAttempts.AsNoTracking()
         .Where(item => OwnedReservations(customerId).Any(reservation => reservation.Id == item.ReservationId));
 
-    private IQueryable<Order> OwnedOrders(Guid customerId) => database.Orders.AsNoTracking()
-        .Where(item => OwnedReservations(customerId).Any(reservation => reservation.Id == item.ReservationId));
+    private IQueryable<OrderDisplay> OwnedOrders(Guid customerId) =>
+        from order in database.Orders.AsNoTracking()
+        join reservation in OwnedReservations(customerId) on order.ReservationId equals reservation.Id
+        join deal in database.Deals on reservation.DealId equals deal.Id
+        select new OrderDisplay
+        {
+            Order = order, DealTitle = deal.Title, Quantity = reservation.Quantity, UnitPrice = reservation.UnitPrice
+        };
+
+    private sealed class OrderDisplay
+    {
+        internal required Order Order { get; init; }
+        internal required string DealTitle { get; init; }
+        internal int Quantity { get; init; }
+        internal decimal UnitPrice { get; init; }
+
+        internal OrderDto ToDto() =>
+            new(Order.Id, Order.ReservationId, Order.PaymentAttemptId, Order.TotalAmount, Order.Currency, Order.CreatedAt)
+            {
+                DealTitle = DealTitle, Quantity = Quantity, UnitPrice = UnitPrice
+            };
+    }
 
     private async Task<LockedAttempt?> LockAttemptAsync(Guid id, bool skipLocked, CancellationToken cancellationToken)
     {
@@ -261,9 +281,6 @@ internal sealed class PostgresPaymentStore(DealDropDbContext database, IOptions<
     private static PaymentDto ToPaymentDto(PaymentAttempt payment) =>
         new(payment.Id, payment.ReservationId, payment.Status.ToString(), payment.Amount, payment.Currency,
             payment.CardLastFour, payment.CreatedAt, payment.CompletedAt);
-
-    private static OrderDto ToOrderDto(Order order) =>
-        new(order.Id, order.ReservationId, order.PaymentAttemptId, order.TotalAmount, order.Currency, order.CreatedAt);
 
     private static ReservationException PaymentResourceMissing() => new(404, "RESOURCE_NOT_FOUND", "The resource does not exist.");
     private sealed record LockedAttempt(Deal Deal, Reservation Reservation, PaymentAttempt Attempt);

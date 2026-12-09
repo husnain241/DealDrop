@@ -14,7 +14,12 @@ public sealed record PaymentDto(Guid Id, Guid ReservationId, string Status, deci
     string? CardLastFour, DateTimeOffset CreatedAt, DateTimeOffset? CompletedAt);
 
 public sealed record OrderDto(Guid Id, Guid ReservationId, Guid PaymentAttemptId, decimal TotalAmount,
-    string Currency, DateTimeOffset CreatedAt);
+    string Currency, DateTimeOffset CreatedAt)
+{
+    public string? DealTitle { get; init; }
+    public int? Quantity { get; init; }
+    public decimal? UnitPrice { get; init; }
+}
 
 public sealed record PaymentReceipt(int StatusCode, PaymentDto Payment, string TraceId);
 

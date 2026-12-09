@@ -34,7 +34,14 @@ public sealed record InventoryDto(
 
 public sealed record LedgerEntryDto(
     Guid Id, Guid DealId, Guid? ReservationId, Guid? ActorUserId, string ActorType, string MovementType,
-    int TotalDelta, int AvailableDelta, int HeldDelta, int SoldDelta, string Reason, DateTimeOffset CreatedAt);
+    int TotalDelta, int AvailableDelta, int HeldDelta, int SoldDelta, string Reason, DateTimeOffset CreatedAt)
+{
+    public string? ActorName { get; init; }
+    public string? ActorRole { get; init; }
+}
+
+public sealed record LedgerPageDto(IReadOnlyList<LedgerEntryDto> Items, int Page, int PageSize, int TotalCount,
+    string DealTitle, InventoryDto Inventory);
 
 public sealed record DealPage<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount)
 {
@@ -93,7 +100,7 @@ public interface IDealStore
 {
     Task<DealPage<DealSnapshot>> ListAsync(DealPaging paging, DealActor? actor, CancellationToken cancellationToken);
     Task<DealSnapshot> GetAsync(Guid id, DealActor? actor, CancellationToken cancellationToken);
-    Task<DealPage<LedgerEntryDto>> LedgerAsync(Guid id, DealActor actor, DealPaging paging, CancellationToken cancellationToken);
+    Task<LedgerPageDto> LedgerAsync(Guid id, DealActor actor, DealPaging paging, CancellationToken cancellationToken);
 
     Task<DealSnapshot> CreateAsync(DealActor actor,
         Func<DateTimeOffset, (Deal Deal, DealInventory Inventory, StockLedgerEntry Entry)> create,

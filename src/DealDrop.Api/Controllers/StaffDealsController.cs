@@ -46,7 +46,7 @@ public sealed class StaffDealsController(DealService deals) : ControllerBase
         deals.GetInventoryAsync(id, Actor, cancellationToken);
 
     [HttpGet("{id:guid}/ledger")]
-    public Task<DealPage<LedgerEntryDto>> Ledger(Guid id, CancellationToken cancellationToken, int page = 1,
+    public Task<LedgerPageDto> Ledger(Guid id, CancellationToken cancellationToken, int page = 1,
         int pageSize = 20) => deals.GetLedgerAsync(id, Actor, page, pageSize, cancellationToken);
 
     private DealActor Actor

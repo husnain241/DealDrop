@@ -79,7 +79,7 @@ internal sealed class PostgresReservationStore(DealDropDbContext database, ILogg
             var inventory = await database.ReadInventoryAsync(dealId, cancellationToken);
             database.AppendReservationMovement(deal, inventory, reservation, ReservationStatus.Held, StockMovementType.Cancel,
                 inventory.Release(reservation.Quantity, now), customerId, "Customer cancelled the hold", now);
-            return ReservationDto.From(reservation);
+            return ReservationDto.From(reservation) with { DealTitle = deal.Title };
         }, cancellationToken);
 
     public async Task<int> ExpireDueAsync(int batchSize, CancellationToken cancellationToken)
@@ -134,19 +134,19 @@ internal sealed class PostgresReservationStore(DealDropDbContext database, ILogg
 
     public async Task<ReservationDto> GetAsync(Guid id, AccountDto actor, CancellationToken cancellationToken)
     {
-        var reservation = await VisibleTo(actor).SingleOrDefaultAsync(item => item.Id == id, cancellationToken)
+        var row = await DisplayReservations(actor).SingleOrDefaultAsync(item => item.Reservation.Id == id, cancellationToken)
             ?? throw ReservationException.Missing();
-        return ReservationDto.From(reservation);
+        return row.ToDto();
     }
 
     public async Task<ReservationPage<ReservationDto>> ListAsync(AccountDto actor, ReservationPaging paging,
         CancellationToken cancellationToken)
     {
-        var query = VisibleTo(actor);
+        var query = DisplayReservations(actor);
         var total = await query.CountAsync(cancellationToken);
-        var rows = await query.OrderByDescending(item => item.CreatedAt).ThenBy(item => item.Id)
+        var rows = await query.OrderByDescending(item => item.Reservation.CreatedAt).ThenBy(item => item.Reservation.Id)
             .Skip(paging.Offset).Take(paging.PageSize).ToListAsync(cancellationToken);
-        return new(rows.Select(ReservationDto.From).ToArray(), paging.Page, paging.PageSize, total);
+        return new(rows.Select(row => row.ToDto()).ToArray(), paging.Page, paging.PageSize, total);
     }
 
     public async Task<ReservationPage<ReservationHistoryDto>> HistoryAsync(Guid id, AccountDto actor,
@@ -176,6 +176,30 @@ internal sealed class PostgresReservationStore(DealDropDbContext database, ILogg
             BusinessRoles.DealManager => query.Where(item => database.Deals.Any(deal =>
                 deal.Id == item.DealId && deal.CreatedByUserId == actor.Id)),
             _ => throw ReservationException.Forbidden()
+        };
+    }
+
+    private IQueryable<ReservationDisplay> DisplayReservations(AccountDto actor) =>
+        from reservation in VisibleTo(actor)
+        join deal in database.Deals on reservation.DealId equals deal.Id
+        select new ReservationDisplay
+        {
+            Reservation = reservation,
+            DealTitle = deal.Title,
+            CustomerName = actor.Role == BusinessRoles.Customer ? null :
+                database.Users.Where(user => user.Id == reservation.CustomerId).Select(user => user.FullName).FirstOrDefault()
+        };
+
+    private sealed class ReservationDisplay
+    {
+        internal required Reservation Reservation { get; init; }
+        internal required string DealTitle { get; init; }
+        internal string? CustomerName { get; init; }
+
+        internal ReservationDto ToDto() => ReservationDto.From(Reservation) with
+        {
+            DealTitle = DealTitle,
+            CustomerName = CustomerName
         };
     }
 }
