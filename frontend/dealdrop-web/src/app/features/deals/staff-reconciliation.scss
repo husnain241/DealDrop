@@ -1,0 +1,36 @@
+.reconciliation-body,
+.results {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.results ul {
+  margin: 0;
+}
+
+.table-region :is(th, td):not(:first-child) {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.checks {
+  list-style: none;
+  padding: 0;
+}
+
+.checks li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding-block: 0.6rem;
+  border-bottom: 1px solid var(--dd-border);
+}

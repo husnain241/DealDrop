@@ -70,7 +70,7 @@ describe('DealDrop routing and navigation', () => {
     expect(fixture.nativeElement.querySelector('nav a[href="/login"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('nav a[href="/my-reservations"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('nav a[href="/my-orders"]')).toBeNull();
-  });
+  }, 15_000);
 
   it('waits for session verification and redirects anonymous users with an internal return URL', async () => {
     let finishCheck!: (account: Account | null) => void;

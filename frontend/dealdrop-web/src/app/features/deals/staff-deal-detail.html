@@ -65,9 +65,17 @@
       <section class="panel inventory">
         <header>
           <h2>Inventory</h2>
-          <a mat-stroked-button [routerLink]="['/staff/deals', current.deal.id, 'ledger']"
-            >Stock ledger</a
-          >
+          <div class="actions">
+            <a mat-stroked-button [routerLink]="['/staff/deals', current.deal.id, 'ledger']">
+              Stock ledger
+            </a>
+            <a
+              mat-stroked-button
+              [routerLink]="['/staff/deals', current.deal.id, 'reconciliation']"
+            >
+              Reconcile inventory
+            </a>
+          </div>
         </header>
         <app-inventory-summary [stock]="stock" />
         @if (allowed.adjust) {
