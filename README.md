@@ -63,6 +63,8 @@ Startup stops the containerized application services and builds the .NET hosts l
 
 If a newly added API route returns `404` during Angular development, check `https://localhost:7080/openapi/v1.json`. If the route is missing there, stop and start hybrid mode to load the current backend build.
 
+In the staff area, open a deal or its stock ledger and select **Reconcile inventory**. Admins can reconcile any deal. Deal Managers can reconcile their own deals. **Run reconciliation** refreshes the read-only report. If a discrepancy appears, record the deal and report timestamp, review the ledger and reservation history, and check the API log for the failed checks. [Reconciliation API and result fields](docs/api-design.md#inventory-reconciliation)
+
 ### Mock payments
 
 Before testing payments, set `PAYMENT_MOCK_SERVICE_KEY` in the Git-ignored `.env` to a unique random 32-byte hexadecimal secret. Use the same generation approach as for the Redis password. Both startup modes pass this key to the API, Worker, and PaymentMock. The mock binds to loopback in hybrid mode and stays on the private backend network in the full stack. Optional delay, load-testing and reconciliation settings are listed in `.env.example`. The payment API accepts only the [documented test cards](docs/api-design.md#paymentmock-endpoints).
