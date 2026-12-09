@@ -3,6 +3,7 @@
 
 html {
   color-scheme: dark;
+  background: var(--dd-background);
   @include mat.theme(
     (
       color: (
@@ -42,7 +43,8 @@ html {
 
 body {
   margin: 0;
-  background: var(--dd-background);
+  min-height: 100dvh;
+  background: #2e473fd1;
   color: var(--dd-text);
   font: 1rem/1.55 var(--dd-font);
 }
