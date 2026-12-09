@@ -101,6 +101,8 @@ public interface IDealStore
     Task<DealPage<DealSnapshot>> ListAsync(DealPaging paging, DealActor? actor, CancellationToken cancellationToken);
     Task<DealSnapshot> GetAsync(Guid id, DealActor? actor, CancellationToken cancellationToken);
     Task<LedgerPageDto> LedgerAsync(Guid id, DealActor actor, DealPaging paging, CancellationToken cancellationToken);
+    Task<InventoryReconciliationSnapshot> ReadReconciliationAsync(Guid id, DealActor actor,
+        CancellationToken cancellationToken);
 
     Task<DealSnapshot> CreateAsync(DealActor actor,
         Func<DateTimeOffset, (Deal Deal, DealInventory Inventory, StockLedgerEntry Entry)> create,
