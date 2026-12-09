@@ -1,0 +1,53 @@
+.chart {
+  display: grid;
+  align-content: start;
+  gap: 0.8rem;
+  margin: 0;
+}
+
+figcaption {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.plot {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 1px;
+  height: 9rem;
+  border-bottom: 1px solid var(--dd-outline);
+  background: repeating-linear-gradient(
+    to top,
+    transparent 0 calc(25% - 1px),
+    var(--dd-border) calc(25% - 1px) 25%
+  );
+}
+
+.plot span {
+  background: var(--dd-brand);
+  border-radius: 2px 2px 0 0;
+}
+
+.plot.revenue span {
+  background: var(--dd-gold);
+}
+
+.chart-dates {
+  display: flex;
+  justify-content: space-between;
+  color: var(--dd-secondary);
+  font-size: 0.85rem;
+}
+
+summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.data {
+  max-height: 14rem;
+  margin-top: 0.65rem;
+  overflow: auto;
+}

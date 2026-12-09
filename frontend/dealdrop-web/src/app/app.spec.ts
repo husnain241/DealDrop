@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { App } from './app';
 import { appConfig } from './app.config';
 import { loginDestination } from './features/auth/auth.guards';
@@ -43,6 +43,8 @@ describe('DealDrop routing and navigation', () => {
         {
           provide: DealApi,
           useValue: {
+            analytics: () => NEVER,
+            listStaff: () => of({ items: [], page: 1, pageSize: 50, totalCount: 0 }),
             listPublic: () =>
               of({
                 data: { items: [], page: 1, pageSize: 12, totalCount: 0 },

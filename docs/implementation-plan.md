@@ -23,17 +23,19 @@ Before Day 1, confirm a Docker-capable development or verification environment f
 | Detailed session implementation | Task 5.9 uses opaque revocable cookies with an eight-hour absolute default. Bootstrap a fresh CSRF token before registration or login and after login or logout. |
 | Reconciliation backoff and alert thresholds | Open. Five seconds is the proposed outbound API timeout. |
 | Optional waitlist inventory design | Deferred. Exclusive offers need a stock-allocation decision before implementation. |
-
-Task 5.14.3 adds the per-deal stock reconciliation API and staff screen. Verification uses the existing PostgreSQL 17 fixture for stock lifecycles, authorization, committed snapshots, discrepancy detection, and read-only behavior. Corruption scenarios use disposable databases. The report checks aggregate consistency for one selected deal at request time.
 | Post-activation edits | Task 5.10 preserves Draft-only edits for both staff roles. Stock adjustments have their own rules. |
 | Payment replay and timing | Confirm safe provider resubmission parameters, pending replay responses, randomized scenario precedence and how a claim validated before expiry but committed after it is handled. |
 | Timeout simulation | Confirm the eventual outcome of the timeout test card and the charge status visible to lookup during the 15-second response delay. |
 | Idempotency lifecycle | Task 5.11 resolves Reserve. Keys are bounded to 128 characters. Concurrent submissions wait for the first committed result. Rejected Reserve transactions roll back new claims. Retention and Pay-specific behavior remain open. |
-| API access and reporting | Task 5.10 permits anonymous browsing and Admin creation. Advanced analytics and date filtering remain deferred. |
+| API access and reporting | Task 5.14.4 adds staff analytics with UTC date filtering and deal ownership scope. Waitlist conversion follows the waitlist milestone. |
 | Deal editing and visibility | Task 5.10 limits editing and scheduling to Draft. Public lists show upcoming and live deals, and current sold-out deals remain visible by detail until the end deadline. |
 | Reviewer and load accounts | Task 5.9 seeds 53 accounts on a fresh development database. This includes three reviewer accounts and 50 additional Customers. Provisioning 1,000 distinct load accounts remains open. |
 
 Docker Desktop and the local Compose configuration are available for the infrastructure milestone. Review the documentation and render the Mermaid diagrams before submission. Run the acceptance checks once their corresponding features exist.
+
+Task 5.14.3 adds per-deal stock reconciliation with read-only PostgreSQL verification on disposable databases.
+
+Task 5.14.4 adds on-demand overview and per-deal analytics. Verify formula and UTC boundary rules, authentication and ownership, current versus period results, chart data, and transaction consistency with PostgreSQL 17 and Hybrid HTTPS. [Staff analytics metrics](business-rules.md#staff-analytics)
 
 Task 5.10 adds deal endpoints, a shared PostgreSQL-backed lifecycle processor, administrative stock transactions, and idempotent development deal seeding. Reservation expiry, payment reconciliation, and Angular deal pages remain in their respective milestones.
 

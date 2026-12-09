@@ -19,6 +19,9 @@
         <p><app-deal-status [status]="current.deal.status" /></p>
       </div>
       <div class="actions">
+        <a mat-stroked-button [routerLink]="['/staff/deals', current.deal.id, 'analytics']">
+          Deal analytics
+        </a>
         @if (allowed.edit) {
           <a mat-stroked-button [routerLink]="['/staff/deals', current.deal.id, 'edit']">Edit</a>
         }

@@ -39,6 +39,8 @@ The main API uses `/api/v1`. PaymentMock exposes its own internal routes. Resour
 | GET /staff/deals/{id}/inventory | Admin all, Deal Manager own |
 | GET /staff/deals/{id}/ledger | Admin all, Deal Manager own |
 | GET /staff/deals/{id}/inventory/reconciliation | Admin all, Deal Manager own |
+| GET /staff/analytics/overview | Admin all, Deal Manager own |
+| GET /staff/deals/{id}/analytics | Admin any, Deal Manager own |
 | GET /health | Operational probe, minimal status |
 
 ## PaymentMock endpoints
@@ -172,7 +174,18 @@ Angular retrieves the reservation and payment history when checkout opens or rel
 
 Quantity fields in this report are base-10 integer strings so clients can preserve 64-bit precision. An empty ledger sums to zero, and the initialization check still fails. Admins can run the report for any deal, and Deal Managers can run it for their own deals. The usual Problem Details codes apply. A missing or out-of-scope deal returns 404, a Customer returns 403, and a missing or revoked session returns 401.
 
-The contract for mandatory Admin analytics access remains open alongside the scope of optional staff analytics and date filtering.
+## Staff analytics
+
+`GET /api/v1/staff/analytics/overview` aggregates the caller's accessible deals. `GET /api/v1/staff/deals/{id}/analytics` reports on one accessible deal. Both responses use `Cache-Control: no-store`. Admins can report across all deals. Deal Managers aggregate their own deals before any metrics, trends, or rankings are calculated. A Customer receives 403. Missing or revoked sessions receive 401. A missing or out-of-scope deal ID returns 404, including when supplied as an overview filter.
+
+| Query parameter | Behavior |
+| --- | --- |
+| `from`, `to` | Supply both ISO 8601 UTC timestamps using `Z` or `+00:00`, with up to six fractional digits. Include `from` and exclude `to`. The range must be positive, start in 1970 or later, end before year 9999, and cover at most 366 days. With both omitted the API uses 30 UTC calendar days through the current database day. |
+| `dealId`, `status` | Narrow the overview by deal and effective lifecycle state at query time. State names are case-sensitive. The per-deal route uses its ID. It accepts an identical query ID and rejects a status filter. |
+| `granularity` | `day` by default, or `week`. Buckets begin at UTC midnight, with weeks starting on Monday. The first and last buckets can be partial. |
+| `trendCurrency` | Optional three-letter currency code for the revenue trend alone. By default the API selects the currency with the most confirmed orders, with ties broken by currency code. |
+
+Invalid filters return 400 Problem Details. The response contains `observedAt`, the applied `period`, selected `deal` metadata when a deal ID is present, counts, rates, inventory balances, `revenueByCurrency`, `trendCurrency`, `trends`, and up to ten `topDeals`. Trend buckets include zero activity and expose their UTC start as `startsAt`. Monetary quantities are base-10 strings grouped by currency. Per-deal first sell-out uses reliable ledger history and can be `null`. Detailed definitions are in the [analytics business rules](business-rules.md#staff-analytics).
 
 ## Browser authentication
 

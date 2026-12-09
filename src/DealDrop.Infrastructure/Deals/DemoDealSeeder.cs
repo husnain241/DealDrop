@@ -1,4 +1,5 @@
 using DealDrop.Application.Accounts;
+using DealDrop.Application.Analytics;
 using DealDrop.Application.Deals;
 using DealDrop.Domain.Common;
 using DealDrop.Domain.Deals;
@@ -12,6 +13,12 @@ namespace DealDrop.Infrastructure.Deals;
 
 public static class DealConfiguration
 {
+    public static void AddDealAnalytics(this IServiceCollection services)
+    {
+        services.AddScoped<IAnalyticsStore>(provider => provider.GetRequiredService<PostgresDealStore>());
+        services.AddScoped<AnalyticsService>();
+    }
+
     public static void AddDealManagement(this IServiceCollection services)
     {
         services.AddScoped<PostgresDealStore>();

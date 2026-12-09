@@ -19,6 +19,7 @@ var builder = WebApplication.CreateBuilder(args.Where(arg => arg != "--seed-demo
 builder.Services.AddDealDropPersistence(builder.Configuration);
 builder.Services.AddDealDropAccounts(builder.Configuration);
 builder.Services.AddDealManagement();
+builder.Services.AddDealAnalytics();
 builder.Services.AddReservationManagement();
 builder.Services.AddPaymentManagement();
 

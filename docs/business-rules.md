@@ -87,3 +87,24 @@ The Worker discovers a bounded set of Held reservations by the expiry index. It 
 PaymentMock persists the chosen scenario, outcome and resolution deadline before responding. The Worker queries by provider key and resubmits only on a confirmed missing charge. It uses the same key, reservation amount and currency, and the stored scenario and last four digits. The pending index and next due time bound reconciliation work, and a committed due-time update gives each lookup or resubmission time to finish. Database locks serialize finalization even if two workers obtain the same definitive outcome.
 
 After a restart, the Worker discovers overdue deals and holds from PostgreSQL and respects the persisted next reconciliation time for pending payments. A temporary database failure leaves recovery work available for a later poll. A provider outage leaves the payment and its stock protected. The Worker logs unresolved payments when a poll first observes them pending for at least one minute and on every tenth reconciliation attempt thereafter while they remain unresolved.
+
+## Staff analytics
+
+The report uses one PostgreSQL snapshot scoped to the caller's accessible deals. An optional status filter selects deals by their effective state at observation time, including their windows and available stock. The selected deals define the population for both current and period metrics.
+
+| Metric | Definition and time source |
+| --- | --- |
+| Total deals and lifecycle breakdown | Count selected deals and group by effective lifecycle state at the PostgreSQL statement timestamp. The period does not filter deal creation time. |
+| Total reservations and status breakdown | Count reservations created in the period by `reservations.created_at`, grouped by their status at observation time. These are current outcomes for a creation cohort. |
+| Reservation conversion rate | Currently Confirmed reservations in the creation cohort divided by all reservations in that cohort. Held and PaymentPending are unresolved. Cancelled and Expired remain in the denominator. |
+| Reservation expiration rate | Currently Expired reservations in the creation cohort divided by all reservations in that cohort. A hold overdue by the clock remains in its stored status until release commits. |
+| Confirmed orders and revenue | Count orders and separately sum `orders.total_amount` for each currency in the period by `orders.created_at`, the timestamp persisted in the same transaction as confirmation. |
+| Payment outcomes and failure rate | Count Approved and Declined attempts by `payment_attempts.completed_at` within the period. Failure rate is Declined divided by Approved plus Declined. Replayed requests reuse their stored attempt. A deliberate retry can add a separate attempt. |
+| Pending payments | Count attempts currently Pending across the selected deals, including attempts created before the selected dates. |
+| Inventory utilization | Sum current sold stock and divide by the sum of current total stock. Current available, held and sold balances use the inventory snapshot. Aggregate inventory is unavailable if any selected deal lacks a balance row. |
+| Reservation trend | Count reservation creations per UTC bucket using `reservations.created_at`. |
+| Revenue trend | Sum confirmed order amounts per UTC bucket using `orders.created_at` for one selected currency. Revenue totals continue to report every currency separately. |
+| Top-performing deals | Rank up to ten deals by the number of confirmed orders in the period, breaking ties by deal ID. Report each deal's revenue grouped by currency. |
+| First sell-out | Earliest ledger movement during `[go_live_at, end_at)` that reduced positive available stock to zero. Duration is elapsed time from go-live. The result survives later reopening and is independent of the report dates. |
+
+Rates are percentages rounded to two decimal places. A zero denominator gives N/A. The sell-out metric requires one InitialStock movement at the start of the ledger, at or before go-live. Ledger timestamps must establish an unambiguous order, running availability must stay non-negative, and all four ledger totals must match the current inventory. A deal opening with zero available stock has no recorded exhaustion event at launch. Missing or unreliable sell-out history is N/A. Waitlist conversion remains deferred until the waitlist exists.
