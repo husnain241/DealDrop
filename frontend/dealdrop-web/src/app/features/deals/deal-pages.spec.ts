@@ -4,6 +4,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { of, Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { DealApi, StaffDeal } from './deal-api';
+import { DealImage } from './deal-image';
 import { PublicDeals } from './public-deals';
 import { ScheduleAction } from './schedule-action';
 
@@ -101,5 +102,22 @@ describe('Deal pages', () => {
     response.complete();
     fixture.detectChanges();
     expect(scheduled).toHaveBeenCalledOnce();
+  });
+
+  it('renders complete product images with object-fit contain and falls back safely for invalid sources', () => {
+    const fixture = TestBed.createComponent(DealImage);
+    fixture.componentRef.setInput('source', 'https://example.test/portrait-lamp.png');
+    fixture.componentRef.setInput('title', 'Portrait lamp');
+    fixture.detectChanges();
+
+    const img = fixture.nativeElement.querySelector('img') as HTMLImageElement;
+    expect(img).toBeTruthy();
+    expect(img.getAttribute('alt')).toBe('Portrait lamp');
+    expect(getComputedStyle(img).objectFit).toBe('contain');
+
+    fixture.componentRef.setInput('source', 'javascript:alert(1)');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('img')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Image unavailable');
   });
 });

@@ -32,6 +32,13 @@
         <h2>{{ current.dealTitle ?? product()?.title ?? 'Deal reservation' }}</h2>
         <app-reservation-status [status]="current.status" />
       </header>
+      @if (product(); as deal) {
+        <app-deal-image
+          class="reservation-image"
+          [source]="deal.imageUrl"
+          [title]="deal.title"
+        />
+      }
       <dl class="facts">
         <div>
           <dt>Reservation reference</dt>

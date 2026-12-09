@@ -19,7 +19,8 @@
   gap: 0.8rem;
 }
 .preview app-deal-image {
-  border-radius: 0.6rem;
+  border: 1px solid var(--dd-border);
+  border-radius: 0.75rem;
 }
 @media (max-width: design.$editor) {
   .editor {

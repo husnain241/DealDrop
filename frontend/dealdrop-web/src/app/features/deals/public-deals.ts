@@ -65,6 +65,12 @@ export class PublicDeals {
     const status = this.statusFilter();
     return status && !this.id() ? deals.filter((deal) => deal.status === status) : deals;
   });
+  protected readonly liveCount = computed(
+    () => (this.view()?.deals ?? []).filter((deal) => deal.status === 'Live').length,
+  );
+  protected readonly upcomingCount = computed(
+    () => (this.view()?.deals ?? []).filter((deal) => deal.status === 'Scheduled').length,
+  );
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly now = signal(Date.now());

@@ -47,7 +47,8 @@ import { ScheduleAction } from './schedule-action';
       align-items: start;
     }
     .overview app-deal-image {
-      border-radius: 0.65rem;
+      border: 1px solid var(--dd-border);
+      border-radius: var(--dd-radius);
     }
     .overview section,
     .inventory {

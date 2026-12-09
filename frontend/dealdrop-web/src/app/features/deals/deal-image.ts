@@ -22,26 +22,37 @@ import { safeImageUrl } from './deal-rules';
   `,
   styles: `
     :host {
-      display: grid;
-      aspect-ratio: 4 / 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      aspect-ratio: var(--dd-image-aspect, 4 / 3);
+      padding: var(--dd-image-padding, 0.85rem);
       overflow: hidden;
-      background: var(--mat-sys-surface-container);
+      background: var(--dd-image-bg, var(--dd-image-surface, #16171c));
     }
     img {
+      display: block;
       width: 100%;
       height: 100%;
+      min-width: 0;
       min-height: 0;
-      object-fit: cover;
+      object-fit: contain;
+      object-position: center;
     }
     .image-fallback {
       display: grid;
       place-content: center;
       justify-items: center;
       gap: 0.35rem;
+      width: 100%;
+      height: 100%;
       color: var(--mat-sys-on-surface-variant);
+      font-size: 0.875rem;
+      text-align: center;
     }
     .image-fallback span {
-      font-size: 2.5rem;
+      font-size: 2.25rem;
       color: var(--dd-muted);
     }
   `,
@@ -52,7 +63,7 @@ export class DealImage {
   readonly title = input('');
   protected readonly failed = signal<string | null>(null);
   protected readonly url = computed(() => {
-    const url = safeImageUrl(this.source());
+    const url = safeImageUrl(this.source() ?? '');
     return url === this.failed() ? null : url;
   });
 }

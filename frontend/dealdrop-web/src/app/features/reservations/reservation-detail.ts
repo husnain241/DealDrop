@@ -22,6 +22,7 @@ import {
 import { AuthService } from '../auth/auth.service';
 import { RecordReference } from '../../shared/record-reference';
 import { Deal, DealApi, Page } from '../deals/deal-api';
+import { DealImage } from '../deals/deal-image';
 import { PaymentHistory } from '../checkout/payment-history';
 import { PaymentRequests } from '../checkout/payment-requests';
 import { HistoryEntry, Reservation, ReservationApi, reservationError } from './reservation-api';
@@ -54,6 +55,7 @@ class CancelReservationDialog {}
     MatPaginatorModule,
     MatProgressSpinnerModule,
     MatDialogModule,
+    DealImage,
     ReservationBadge,
     PaymentHistory,
     RecordReference,
