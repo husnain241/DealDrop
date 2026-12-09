@@ -61,9 +61,11 @@ Open `https://localhost:4200`. Angular reloads frontend edits and proxies relati
 
 Startup stops the containerized application services and builds the .NET hosts locally. Run `.\stop-dev.ps1` to stop the script-managed processes and backing containers while keeping data volumes. Use the same stop and start commands after .NET changes. Logs are in `.tmp/dealdrop-dev`. Stop hybrid mode before starting the full Docker stack.
 
-If a newly added API route returns `404` during Angular development, check `https://localhost:7080/openapi/v1.json`. If the route is missing there, stop and start hybrid mode to load the current backend build.
+Angular reloads frontend edits during Hybrid development. After adding API routes or changing .NET code, stop and start Hybrid mode to load the current backend build. If analytics reports that the running API lacks its endpoints, check for `/api/v1/staff/analytics/overview` and `/api/v1/staff/deals/{id}/analytics` in `https://localhost:7080/openapi/v1.json`.
 
 In the staff area, open a deal or its stock ledger and select **Reconcile inventory**. Admins can reconcile any deal. Deal Managers can reconcile their own deals. **Run reconciliation** refreshes the read-only report. If a discrepancy appears, record the deal and report timestamp, review the ledger and reservation history, and check the API log for the failed checks. [Reconciliation API and result fields](docs/api-design.md#inventory-reconciliation)
+
+Open the staff **Dashboard** for analytics, or select **Deal analytics** on a deal. The calendar includes both displayed dates in UTC. Inventory, deal status, and pending payments describe current state, while the date range filters activity metrics. [Analytics metric definitions](docs/business-rules.md#staff-analytics)
 
 ### Mock payments
 
