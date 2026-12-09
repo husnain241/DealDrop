@@ -7,6 +7,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BehaviorSubject, catchError, EMPTY, expand, switchMap, tap } from 'rxjs';
 import { Page } from '../deals/deal-api';
+import { shortReference } from '../../shared/record-reference';
 import { Reservation, ReservationApi, reservationError } from './reservation-api';
 import { remainingHold } from './reservation-rules';
 import { HoldClock, refreshHeld, ReservationBadge } from './reservation-ui';
@@ -34,6 +35,7 @@ export class ReservationList {
   protected readonly loading = signal(true);
   protected readonly clock = new HoldClock();
   protected readonly countdown = remainingHold;
+  protected readonly reference = shortReference;
   private readonly paging = new BehaviorSubject({ page: 1, pageSize: 20 });
 
   constructor() {

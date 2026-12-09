@@ -40,7 +40,7 @@ function setup(staff = false) {
   const open = vi.spyOn(MatDialog.prototype, 'open').mockReturnValue({
     afterClosed: () => confirmation.asObservable(),
   } as MatDialogRef<unknown, boolean>);
-  let current = held;
+  let current = staff ? { ...held, customerName: 'Reviewer' } : held;
   const get = vi.fn(() => of({ data: current, serverTime: now }));
   const cancel = vi.fn(() => {
     current = { ...held, status: 'Cancelled', cancelledAt: held.updatedAt };
@@ -126,7 +126,8 @@ describe('Reservation details', () => {
     const { get, history, cancel } = setup(true);
     const harness = await RouterTestingHarness.create('/reservation/hold');
     expect(get).toHaveBeenCalledWith('hold', true);
-    expect(harness.routeNativeElement?.textContent).toContain('Customer ID');
+    expect(harness.routeNativeElement?.textContent).toContain('Reviewer');
+    expect(harness.routeNativeElement?.textContent).not.toContain('Customer ID');
     expect(cancelButton(harness.routeNativeElement)).toBeUndefined();
     expect(history).not.toHaveBeenCalled();
     expect(cancel).not.toHaveBeenCalled();

@@ -10,6 +10,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { BehaviorSubject, catchError, EMPTY, finalize, forkJoin, switchMap, tap } from 'rxjs';
 import { InventorySummary } from '../../shared/inventory-summary';
+import { RecordReference } from '../../shared/record-reference';
 import { AuthService } from '../auth/auth.service';
 import { DealApi, dealError, Inventory, StaffDeal } from './deal-api';
 import { adjustmentError } from './deal-form-rules';
@@ -34,6 +35,7 @@ import { ScheduleAction } from './schedule-action';
     DealStatus,
     ScheduleAction,
     InventorySummary,
+    RecordReference,
   ],
   templateUrl: './staff-deal-detail.html',
   styleUrls: ['./deal-ui.scss'],

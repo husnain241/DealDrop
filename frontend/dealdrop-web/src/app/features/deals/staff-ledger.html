@@ -1,6 +1,16 @@
 <section class="deal-page" [attr.aria-busy]="loading()">
   <a mat-button [routerLink]="['/staff/deals', id()]">Back to deal</a>
-  <h1>Stock ledger</h1>
+  <header>
+    <div>
+      <h1>Stock ledger</h1>
+      @if (result()?.dealTitle; as title) {
+        <p>{{ title }}</p>
+      }
+    </div>
+    <button mat-stroked-button type="button" (click)="refresh()" [disabled]="loading()">
+      Refresh
+    </button>
+  </header>
   @if (loading()) {
     <mat-spinner diameter="30" aria-label="Loading stock ledger" />
   } @else if (error()) {
@@ -9,17 +19,24 @@
       <button mat-stroked-button type="button" (click)="refresh()">Try again</button>
     </div>
   } @else if (result(); as page) {
+    @if (page.inventory; as inventory) {
+      <section class="panel" aria-labelledby="ledger-inventory">
+        <h2 id="ledger-inventory">Current inventory</h2>
+        <app-inventory-summary [stock]="inventory" />
+      </section>
+    }
     @if (page.items.length) {
+      <p>Actor names and roles reflect current account information.</p>
       <div class="table-region" role="region" aria-label="Scrollable stock ledger" tabindex="0">
         <table aria-label="Stock movements">
           <thead>
             <tr>
               <th scope="col">Movement</th>
               <th scope="col">Recorded</th>
-              <th scope="col">Total change</th>
-              <th scope="col">Available change</th>
-              <th scope="col">Held change</th>
-              <th scope="col">Sold change</th>
+              <th class="number" scope="col">Total change</th>
+              <th class="number" scope="col">Available change</th>
+              <th class="number" scope="col">Held change</th>
+              <th class="number" scope="col">Sold change</th>
               <th scope="col">Reason</th>
               <th scope="col">Actor</th>
             </tr>
@@ -28,19 +45,39 @@
             @for (entry of page.items; track entry.id) {
               <tr>
                 <th scope="row">
-                  {{ entry.movementType === 'InitialStock' ? 'Initial stock' : entry.movementType }}
+                  <app-status-badge
+                    [tone]="entry.movementType === 'Confirm' ? 'success' : 'neutral'"
+                  >
+                    {{ movement(entry.movementType) }}
+                  </app-status-badge>
                 </th>
                 <td>
                   <time [attr.datetime]="entry.createdAt">{{
                     entry.createdAt | date: 'medium'
                   }}</time>
                 </td>
-                <td>{{ delta(entry.totalDelta) }}</td>
-                <td>{{ delta(entry.availableDelta) }}</td>
-                <td>{{ delta(entry.heldDelta) }}</td>
-                <td>{{ delta(entry.soldDelta) }}</td>
+                @for (
+                  delta of [
+                    entry.totalDelta,
+                    entry.availableDelta,
+                    entry.heldDelta,
+                    entry.soldDelta,
+                  ];
+                  track $index
+                ) {
+                  <td class="number">{{ delta > 0 ? '+' : '' }}{{ delta | number: '1.0-0' }}</td>
+                }
                 <td>{{ entry.reason }}</td>
-                <td>{{ entry.actorUserId ?? entry.actorType }}</td>
+                <td>
+                  {{
+                    entry.actorType === 'System'
+                      ? 'System'
+                      : (entry.actorName ?? 'Account unavailable')
+                  }}
+                  @if (entry.actorRole; as role) {
+                    <small class="actor-role">{{ roleLabel(role) }}</small>
+                  }
+                </td>
               </tr>
             }
           </tbody>

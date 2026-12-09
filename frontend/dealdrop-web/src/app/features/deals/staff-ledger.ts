@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -6,19 +6,52 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BehaviorSubject, catchError, EMPTY, switchMap, tap } from 'rxjs';
-import { DealApi, dealError, LedgerEntry, Page } from './deal-api';
+import { InventorySummary } from '../../shared/inventory-summary';
+import { StatusBadge } from '../../shared/status-badge';
+import { userRoleLabel } from '../users/users-api';
+import { DealApi, dealError, LedgerPage } from './deal-api';
+
+const movements = new Map([
+  ['InitialStock', 'Initial stock'],
+  ['Reserve', 'Reservation held'],
+  ['Cancel', 'Hold cancelled'],
+  ['Expire', 'Hold expired'],
+  ['Confirm', 'Purchase confirmed'],
+  ['Adjustment', 'Stock adjusted'],
+]);
 
 @Component({
   selector: 'app-staff-ledger',
-  imports: [DatePipe, RouterLink, MatButtonModule, MatPaginatorModule, MatProgressSpinnerModule],
+  imports: [
+    DatePipe,
+    DecimalPipe,
+    RouterLink,
+    MatButtonModule,
+    MatPaginatorModule,
+    MatProgressSpinnerModule,
+    InventorySummary,
+    StatusBadge,
+  ],
   templateUrl: './staff-ledger.html',
   styleUrls: ['./deal-ui.scss'],
+  styles: `
+    .number {
+      text-align: right;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .actor-role {
+      display: block;
+      color: var(--dd-secondary);
+    }
+  `,
 })
 export class StaffLedger {
   private readonly api = inject(DealApi);
   private readonly route = inject(ActivatedRoute);
   protected readonly id = signal(this.route.snapshot.paramMap.get('id')!);
-  protected readonly result = signal<Page<LedgerEntry> | null>(null);
+  protected readonly result = signal<LedgerPage | null>(null);
+  protected readonly roleLabel = userRoleLabel;
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   private readonly paging = new BehaviorSubject({ page: 1, pageSize: 20 });
@@ -28,6 +61,7 @@ export class StaffLedger {
       const id = params.get('id')!;
       if (id !== this.id()) {
         this.id.set(id);
+        this.result.set(null);
         this.paging.next({ page: 1, pageSize: this.paging.value.pageSize });
       }
     });
@@ -63,7 +97,7 @@ export class StaffLedger {
     this.paging.next(this.paging.value);
   }
 
-  protected delta(value: number): string {
-    return value > 0 ? '+' + value : String(value);
+  protected movement(value: string): string {
+    return movements.get(value) ?? 'Stock movement';
   }
 }

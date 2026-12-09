@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../auth/auth.service';
 
 @Component({
   selector: 'app-staff-dashboard',
@@ -25,9 +26,16 @@ import { RouterLink } from '@angular/router';
         </section>
         <section class="panel">
           <h2>Reservations</h2>
-          <p>Review holds and reservation history for deals you can access.</p>
+          <p>Review customer holds and reservation status for deals you can access.</p>
           <a mat-stroked-button routerLink="/staff/reservations">View reservations</a>
         </section>
+        @if (user()?.role === 'Admin') {
+          <section class="panel">
+            <h2>User management</h2>
+            <p>Review accounts and manage staff access.</p>
+            <a mat-stroked-button routerLink="/staff/users">Manage users</a>
+          </section>
+        }
       </div>
     </section>
   `,
@@ -48,4 +56,6 @@ import { RouterLink } from '@angular/router';
     }
   `,
 })
-export class StaffDashboard {}
+export class StaffDashboard {
+  protected readonly user = inject(AuthService).user;
+}

@@ -34,7 +34,7 @@
     <div class="checkout-grid">
       <article class="panel checkout-panel">
         <header>
-          <h2>{{ product()?.title ?? 'Reserved deal' }}</h2>
+          <h2>{{ reservation.dealTitle ?? product()?.title ?? 'Reserved deal' }}</h2>
           <app-reservation-status [status]="reservation.status" />
         </header>
         @if (product(); as deal) {

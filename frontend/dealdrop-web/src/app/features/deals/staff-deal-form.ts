@@ -2,16 +2,20 @@ import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { DateAdapter, provideNativeDateAdapter } from '@angular/material/core';
+import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatTimepickerModule } from '@angular/material/timepicker';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, EMPTY, finalize, of, switchMap } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { CreateDealInput, DealApi, dealError, StaffDeal } from './deal-api';
 import { buildDealInput } from './deal-form-rules';
+import { DealDateAdapter, localPickerValue } from './deal-date-time';
 import { DealImage } from './deal-image';
-import { localInputValue, staffActions } from './deal-rules';
+import { localToUtc, staffActions } from './deal-rules';
 
 @Component({
   selector: 'app-staff-deal-form',
@@ -19,11 +23,14 @@ import { localInputValue, staffActions } from './deal-rules';
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
+    MatDatepickerModule,
     MatFormFieldModule,
     MatInputModule,
     MatProgressSpinnerModule,
+    MatTimepickerModule,
     DealImage,
   ],
+  providers: [provideNativeDateAdapter(), { provide: DateAdapter, useClass: DealDateAdapter }],
   templateUrl: './staff-deal-form.html',
   styleUrls: ['./deal-ui.scss', './staff-deal-form.scss'],
 })
@@ -52,8 +59,10 @@ export class StaffDealForm {
       Validators.pattern(/^[a-zA-Z]{3}$/),
     ]),
     totalStock: this.fb.control<number | null>(0),
-    goLiveAt: this.fb.nonNullable.control('', Validators.required),
-    endAt: this.fb.nonNullable.control('', Validators.required),
+    goLiveDate: this.fb.control<Date | null>(null, Validators.required),
+    goLiveTime: this.fb.control<Date | null>(null, Validators.required),
+    endDate: this.fb.control<Date | null>(null, Validators.required),
+    endTime: this.fb.control<Date | null>(null, Validators.required),
     customerLimit: this.fb.control<number | null>(2, Validators.required),
     holdDurationSeconds: this.fb.control<number | null>(300, Validators.required),
   });
@@ -95,17 +104,58 @@ export class StaffDealForm {
         const deal = result.deal;
         this.form.reset({
           ...deal,
-          goLiveAt: localInputValue(deal.goLiveAt),
-          endAt: localInputValue(deal.endAt),
+          goLiveDate: new Date(deal.goLiveAt),
+          goLiveTime: new Date(deal.goLiveAt),
+          endDate: new Date(deal.endAt),
+          endTime: new Date(deal.endAt),
         });
       });
+  }
+
+  protected get scheduleError(): string {
+    const fields = this.form.controls;
+    if (
+      ![fields.goLiveDate, fields.goLiveTime, fields.endDate, fields.endTime].every(
+        (field) => field.valid && field.touched,
+      )
+    )
+      return '';
+    const original = this.original()?.deal;
+    const start = localToUtc(
+      localPickerValue(fields.goLiveDate.value, fields.goLiveTime.value),
+      original?.goLiveAt,
+    );
+    const end = localToUtc(
+      localPickerValue(fields.endDate.value, fields.endTime.value),
+      original?.endAt,
+    );
+    if (!start || !end) return 'Choose a date and time that exists in your time zone.';
+    return Date.parse(end) <= Date.parse(start) ? 'End time must be after go-live time.' : '';
   }
 
   protected submit(): void {
     if (this.pending() || this.blocked() || this.loading()) return;
     this.error.set('');
     this.form.markAllAsTouched();
-    const result = buildDealInput(this.form.getRawValue(), this.original()?.deal);
+    const { goLiveDate, goLiveTime, endDate, endTime, ...values } = this.form.getRawValue();
+    if (
+      [
+        this.form.controls.goLiveDate,
+        this.form.controls.goLiveTime,
+        this.form.controls.endDate,
+        this.form.controls.endTime,
+      ].some((field) => field.invalid) ||
+      this.scheduleError
+    )
+      return;
+    const result = buildDealInput(
+      {
+        ...values,
+        goLiveAt: localPickerValue(goLiveDate, goLiveTime),
+        endAt: localPickerValue(endDate, endTime),
+      },
+      this.original()?.deal,
+    );
     if ('error' in result) {
       this.error.set(result.error);
       return;

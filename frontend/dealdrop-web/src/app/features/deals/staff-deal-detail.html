@@ -36,6 +36,10 @@
         </div>
         <dl class="facts">
           <div>
+            <dt>Deal reference</dt>
+            <dd><app-record-reference [id]="current.deal.id" entity="deal" [copyable]="true" /></dd>
+          </div>
+          <div>
             <dt>Starts</dt>
             <dd>{{ current.deal.goLiveAt | date: 'medium' }}</dd>
           </div>

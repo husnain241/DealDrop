@@ -29,22 +29,18 @@
   } @else if (item(); as current) {
     <article class="panel reservation-card">
       <header>
-        <h2>{{ product()?.title ?? 'Deal reservation' }}</h2>
+        <h2>{{ current.dealTitle ?? product()?.title ?? 'Deal reservation' }}</h2>
         <app-reservation-status [status]="current.status" />
       </header>
       <dl class="facts">
         <div>
-          <dt>Reservation ID</dt>
-          <dd class="identifier">{{ current.id }}</dd>
-        </div>
-        <div>
-          <dt>Deal ID</dt>
-          <dd class="identifier">{{ current.dealId }}</dd>
+          <dt>Reservation reference</dt>
+          <dd><app-record-reference [id]="current.id" entity="reservation" [copyable]="true" /></dd>
         </div>
         @if (staff) {
           <div>
-            <dt>Customer ID</dt>
-            <dd class="identifier">{{ current.customerId }}</dd>
+            <dt>Customer</dt>
+            <dd>{{ current.customerName ?? 'Customer unavailable' }}</dd>
           </div>
         }
         <div>

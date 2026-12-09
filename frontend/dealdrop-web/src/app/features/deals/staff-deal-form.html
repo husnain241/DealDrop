@@ -72,17 +72,58 @@
             <mat-error>Enter initial stock.</mat-error>
           </mat-form-field>
         }
-        <p class="wide">Times use your local time zone ({{ timeZone }}).</p>
-        <mat-form-field appearance="outline" floatLabel="always">
-          <mat-label>Go-live time</mat-label
-          ><input matInput formControlName="goLiveAt" type="datetime-local" required />
-          <mat-error>Enter a start date and time.</mat-error>
+        <p class="wide">Schedule times use {{ timeZone }}.</p>
+        <mat-form-field appearance="outline">
+          <mat-label>Go-live date</mat-label>
+          <input
+            matInput
+            [matDatepicker]="startCalendar"
+            formControlName="goLiveDate"
+            placeholder="MM/DD/YYYY"
+            required
+          />
+          <mat-datepicker-toggle
+            matIconSuffix
+            [for]="startCalendar"
+            aria-label="Choose go-live date"
+          />
+          <mat-datepicker #startCalendar />
+          <mat-error>Enter a valid go-live date as MM/DD/YYYY.</mat-error>
         </mat-form-field>
-        <mat-form-field appearance="outline" floatLabel="always">
-          <mat-label>End time</mat-label
-          ><input matInput formControlName="endAt" type="datetime-local" required />
-          <mat-error>Enter an end date and time.</mat-error>
+        <mat-form-field appearance="outline">
+          <mat-label>Go-live time</mat-label>
+          <input matInput [matTimepicker]="startTimePicker" formControlName="goLiveTime" required />
+          <mat-timepicker-toggle
+            matIconSuffix
+            [for]="startTimePicker"
+            aria-label="Choose go-live time"
+          />
+          <mat-timepicker #startTimePicker interval="15m" />
+          <mat-error>Enter a valid go-live time.</mat-error>
         </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>End date</mat-label>
+          <input
+            matInput
+            [matDatepicker]="endCalendar"
+            formControlName="endDate"
+            placeholder="MM/DD/YYYY"
+            required
+          />
+          <mat-datepicker-toggle matIconSuffix [for]="endCalendar" aria-label="Choose end date" />
+          <mat-datepicker #endCalendar />
+          <mat-error>Enter a valid end date as MM/DD/YYYY.</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>End time</mat-label>
+          <input matInput [matTimepicker]="endTimePicker" formControlName="endTime" required />
+          <mat-timepicker-toggle matIconSuffix [for]="endTimePicker" aria-label="Choose end time" />
+          <mat-timepicker #endTimePicker interval="15m" />
+          <mat-error>Enter a valid end time.</mat-error>
+        </mat-form-field>
+        @if (scheduleError) {
+          <p class="error wide" role="alert">{{ scheduleError }}</p>
+        }
         <mat-form-field appearance="outline">
           <mat-label>Per-customer limit</mat-label
           ><input

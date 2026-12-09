@@ -28,8 +28,8 @@
           <dd><app-user-status [active]="current.isActive" /></dd>
         </div>
         <div>
-          <dt>Account ID</dt>
-          <dd>{{ current.id }}</dd>
+          <dt>Account reference</dt>
+          <dd><app-record-reference [id]="current.id" entity="account" [copyable]="true" /></dd>
         </div>
       </dl>
     </section>

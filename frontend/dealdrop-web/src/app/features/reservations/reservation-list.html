@@ -25,20 +25,17 @@
     @for (item of page.items; track item.id) {
       <article class="panel reservation-card">
         <header>
-          <h2>
-            Reservation <span class="identifier">{{ item.id }}</span>
-          </h2>
+          <div>
+            <h2>{{ item.dealTitle ?? 'Deal reservation' }}</h2>
+            <p>Reservation {{ reference(item.id) }}</p>
+          </div>
           <app-reservation-status [status]="item.status" />
         </header>
         <dl class="facts">
-          <div>
-            <dt>Deal</dt>
-            <dd class="identifier">{{ item.dealId }}</dd>
-          </div>
           @if (staff) {
             <div>
-              <dt>Customer ID</dt>
-              <dd class="identifier">{{ item.customerId }}</dd>
+              <dt>Customer</dt>
+              <dd>{{ item.customerName ?? 'Customer unavailable' }}</dd>
             </div>
           }
           <div>
@@ -66,7 +63,7 @@
           <a
             mat-button
             [routerLink]="[base, item.id]"
-            [attr.aria-label]="'View reservation ' + item.id"
+            [attr.aria-label]="'View reservation ' + reference(item.id)"
             >View details</a
           >
           @if (item.status === 'Held') {
