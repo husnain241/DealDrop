@@ -107,6 +107,12 @@ Shared badges pair semantic colors with text. The inventory summary displays API
 
 Catalog and staff deal filters operate on the current API page. Pagination, eligibility, countdown refresh, payment recovery and stock mutations use the existing API paths. The staff dashboard links to the available staff tools.
 
+### Admin user management
+
+The lazy Angular routes under `/staff/users` provide the account list, staff creation and account details. Each route requires the Admin role. The client uses the existing `/api/v1/users` endpoints with same-origin cookies and bootstraps CSRF before each mutation. The API enforces permissions and last-active-Admin protection. Role and status changes require confirmation, and details are fetched again after a successful change. A revoked administrator session returns to sign-in.
+
+The API applies role and active-status filters and pagination. The name and email search narrows the currently loaded page. The account response provides name, email, role and active status along with its identifier. The list displays those fields and leaves out creation dates because the API does not return them.
+
 ## Account and session lifecycle
 
 The API authenticates with a custom ASP.NET Core handler backed by a PostgreSQL session lookup. The Secure, HttpOnly, SameSite=Lax host-only cookie carries a fresh 256-bit opaque credential. PostgreSQL stores its SHA-256 digest. Each authenticated request checks the session, expiration, active account, and current role before constructing a principal. Sessions expire after eight hours by default, configurable via `Accounts__SessionHours`, with absolute expiry. Data Protection protects antiforgery tokens. Compose persists its keys in a dedicated volume, and the API accepts one hop of forwarded IP and scheme data from its configured Nginx address.
