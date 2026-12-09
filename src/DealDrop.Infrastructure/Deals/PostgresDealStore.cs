@@ -1,4 +1,5 @@
 using DealDrop.Application.Accounts;
+using DealDrop.Application.Analytics;
 using DealDrop.Application.Deals;
 using DealDrop.Domain.Deals;
 using DealDrop.Domain.Inventory;
@@ -9,7 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace DealDrop.Infrastructure.Deals;
 
 internal sealed partial class PostgresDealStore(DealDropDbContext database, ILogger<PostgresDealStore> logger)
-    : IDealStore, IDealLifecycleProcessor
+    : IDealStore, IDealLifecycleProcessor, IAnalyticsStore
 {
     public async Task<DealPage<DealSnapshot>> ListAsync(DealPaging paging, DealActor? actor,
         CancellationToken cancellationToken)
@@ -185,9 +186,15 @@ internal sealed partial class PostgresDealStore(DealDropDbContext database, ILog
 
     private IQueryable<Deal> StaffDeals(DealActor actor)
     {
-        RequireStaff(actor.Role);
+        var owner = StaffOwnerFilter(actor);
         var query = database.Deals.AsNoTracking();
-        return actor.Role == BusinessRoles.Admin ? query : query.Where(deal => deal.CreatedByUserId == actor.UserId);
+        return owner is null ? query : query.Where(deal => deal.CreatedByUserId == owner.Value);
+    }
+
+    private static Guid? StaffOwnerFilter(DealActor actor)
+    {
+        RequireStaff(actor.Role);
+        return actor.Role == BusinessRoles.Admin ? null : actor.UserId;
     }
 
     private void AddDeal(Deal deal, DealInventory inventory, StockLedgerEntry entry)
