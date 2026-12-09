@@ -23,6 +23,8 @@ Before Day 1, confirm a Docker-capable development or verification environment f
 | Detailed session implementation | Task 5.9 uses opaque revocable cookies with an eight-hour absolute default. Bootstrap a fresh CSRF token before registration or login and after login or logout. |
 | Reconciliation backoff and alert thresholds | Open. Five seconds is the proposed outbound API timeout. |
 | Optional waitlist inventory design | Deferred. Exclusive offers need a stock-allocation decision before implementation. |
+
+Task 5.14.3 adds the per-deal stock reconciliation API and staff screen. Verification uses the existing PostgreSQL 17 fixture for stock lifecycles, authorization, committed snapshots, discrepancy detection, and read-only behavior. Corruption scenarios use disposable databases. The report checks aggregate consistency for one selected deal at request time.
 | Post-activation edits | Task 5.10 preserves Draft-only edits for both staff roles. Stock adjustments have their own rules. |
 | Payment replay and timing | Confirm safe provider resubmission parameters, pending replay responses, randomized scenario precedence and how a claim validated before expiry but committed after it is handled. |
 | Timeout simulation | Confirm the eventual outcome of the timeout test card and the charge status visible to lookup during the 15-second response delay. |

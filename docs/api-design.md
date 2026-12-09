@@ -38,7 +38,7 @@ The main API uses `/api/v1`. PaymentMock exposes its own internal routes. Resour
 | GET /orders/{id} | Customer, read owned order |
 | GET /staff/deals/{id}/inventory | Admin all, Deal Manager own |
 | GET /staff/deals/{id}/ledger | Admin all, Deal Manager own |
-| GET /staff/deals/{id}/reconciliation | Admin all, Deal Manager own |
+| GET /staff/deals/{id}/inventory/reconciliation | Admin all, Deal Manager own |
 | GET /health | Operational probe, minimal status |
 
 ## PaymentMock endpoints
@@ -157,7 +157,22 @@ An owned reservation with zero payment attempts returns `200` with `items: []` a
 
 Angular retrieves the reservation and payment history when checkout opens or reloads. It polls pending payments at three-second intervals and uses the resulting server state to show approval or decline. It resends an uncertain request only after the Customer chooses to retry. For that recovery, the current tab can retain the request key, mock scenario, and known payment ID. Payment requests send only the test card field. Before a payment exists, the displayed total comes from the reservation's quantity and unit price. The API determines the charged amount.
 
-The supplied endpoint list covers inventory, ledger and reconciliation. The contract for mandatory Admin analytics access remains open alongside the scope of optional staff analytics and date filtering.
+## Inventory reconciliation
+
+`GET /api/v1/staff/deals/{id}/inventory/reconciliation` returns a fresh read-only report. The previously documented `/api/v1/staff/deals/{id}/reconciliation` is an alias. Responses carry `Cache-Control: no-store`. Both routes are described in OpenAPI.
+
+| Field | Meaning |
+| --- | --- |
+| `dealId`, `dealTitle` | Authorized deal reference and display title |
+| `actual`, `expected`, `differences` | Balances with `totalStock`, `availableStock`, `heldStock`, and `soldStock`. Expected is the sum of all ledger movements. Difference is actual minus expected. Actual and differences are `null` if the inventory record is missing. |
+| `reservationTotals` | `heldStock` for Held and PaymentPending reservations, including unreleased overdue holds, and `soldStock` for Confirmed reservations |
+| `invariants` | `inventoryPresent`, `totalBalances`, `quantitiesNonNegative`, `ledgerInitialized`, `ledgerMatchesInventory`, `heldMatchesReservations`, and `soldMatchesReservations`. Checks that need a missing inventory record return `null`. |
+| `isConsistent`, `discrepancies` | Overall boolean result and explanations for failed checks. Discrepancy reports also return HTTP 200. |
+| `reconciledAt` | UTC PostgreSQL statement timestamp |
+
+Quantity fields in this report are base-10 integer strings so clients can preserve 64-bit precision. An empty ledger sums to zero, and the initialization check still fails. Admins can run the report for any deal, and Deal Managers can run it for their own deals. The usual Problem Details codes apply. A missing or out-of-scope deal returns 404, a Customer returns 403, and a missing or revoked session returns 401.
+
+The contract for mandatory Admin analytics access remains open alongside the scope of optional staff analytics and date filtering.
 
 ## Browser authentication
 

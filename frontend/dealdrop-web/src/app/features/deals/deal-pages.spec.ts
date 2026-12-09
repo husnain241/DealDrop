@@ -78,7 +78,9 @@ describe('Deal pages', () => {
   it('confirms scheduling and blocks duplicate submissions until the API responds', () => {
     const response = new Subject<StaffDeal>();
     const schedule = vi.fn(() => response);
-    TestBed.configureTestingModule({ providers: [{ provide: DealApi, useValue: { schedule } }] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: DealApi, useValue: { schedule } }],
+    });
     const fixture = TestBed.createComponent(ScheduleAction);
     fixture.componentRef.setInput('item', item);
     fixture.detectChanges();

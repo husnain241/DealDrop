@@ -74,6 +74,34 @@ export interface LedgerPage extends Page<LedgerEntry> {
   inventory?: Inventory;
 }
 
+export interface StockBalances {
+  totalStock: string;
+  availableStock: string;
+  heldStock: string;
+  soldStock: string;
+}
+
+export interface InventoryReconciliation {
+  dealId: string;
+  dealTitle: string;
+  actual: StockBalances | null;
+  expected: StockBalances;
+  differences: StockBalances | null;
+  reservationTotals: Pick<StockBalances, 'heldStock' | 'soldStock'>;
+  invariants: {
+    inventoryPresent: boolean;
+    totalBalances: boolean | null;
+    quantitiesNonNegative: boolean | null;
+    ledgerInitialized: boolean;
+    ledgerMatchesInventory: boolean | null;
+    heldMatchesReservations: boolean | null;
+    soldMatchesReservations: boolean | null;
+  };
+  isConsistent: boolean;
+  discrepancies: string[];
+  reconciledAt: string;
+}
+
 export interface StockAdjustment {
   quantityDelta: number;
   reason: string;
@@ -128,6 +156,12 @@ export class DealApi {
 
   inventory(id: string): Observable<Inventory> {
     return this.staffRequest(this.http.get<Inventory>(itemPath(staffPath, id) + '/inventory'));
+  }
+
+  reconcileInventory(id: string): Observable<InventoryReconciliation> {
+    return this.staffRequest(
+      this.http.get<InventoryReconciliation>(itemPath(staffPath, id) + '/inventory/reconciliation'),
+    );
   }
 
   adjust(id: string, input: StockAdjustment): Observable<StaffDeal> {

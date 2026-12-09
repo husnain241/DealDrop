@@ -7,9 +7,16 @@
         <p>{{ title }}</p>
       }
     </div>
-    <button mat-stroked-button type="button" (click)="refresh()" [disabled]="loading()">
-      Refresh
-    </button>
+    <div class="actions">
+      @if (result()) {
+        <a mat-stroked-button [routerLink]="['/staff/deals', id(), 'reconciliation']">
+          Reconcile inventory
+        </a>
+      }
+      <button mat-stroked-button type="button" (click)="refresh()" [disabled]="loading()">
+        Refresh
+      </button>
+    </div>
   </header>
   @if (loading()) {
     <mat-spinner diameter="30" aria-label="Loading stock ledger" />

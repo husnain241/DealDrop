@@ -1,5 +1,6 @@
 using System.Net;
 using DealDrop.Api.Security;
+using DealDrop.Application.Deals;
 using DealDrop.Infrastructure.Accounts;
 using DealDrop.Infrastructure.Deals;
 using DealDrop.Infrastructure.Payments;
@@ -11,6 +12,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.OpenApi;
 
 var seedDemoAccounts = args.Contains("--seed-demo-accounts", StringComparer.Ordinal);
 var builder = WebApplication.CreateBuilder(args.Where(arg => arg != "--seed-demo-accounts").ToArray());
@@ -60,7 +62,21 @@ builder.Services.AddControllers(options => options.Filters.AddService<BrowserAnt
         ApiProblems.Result(context.HttpContext, 400, "VALIDATION_FAILED", "The request is invalid"));
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options => options.AddSchemaTransformer((schema, context, _) =>
+{
+    // The reconciliation responses always write counts as decimal strings.
+    if ((context.JsonTypeInfo.Type == typeof(StockBalances) || context.JsonTypeInfo.Type == typeof(ReservationStockTotals)) &&
+        schema.Properties is { } properties)
+    {
+        foreach (var quantity in properties.Values.OfType<OpenApiSchema>())
+        {
+            quantity.Type = JsonSchemaType.String;
+            quantity.Format = null;
+        }
+    }
+
+    return Task.CompletedTask;
+}));
 
 var app = builder.Build();
 

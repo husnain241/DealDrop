@@ -47,7 +47,11 @@ export const staffRoutes: Routes = [
     title: 'Stock ledger | DealDrop',
     loadComponent: () => import('../deals/staff-ledger').then((m) => m.StaffLedger),
   },
-  placeholderRoute('deals/:id/reconciliation', 'Reconciliation'),
+  {
+    path: 'deals/:id/reconciliation',
+    title: 'Inventory reconciliation | DealDrop',
+    loadComponent: () => import('../deals/staff-reconciliation').then((m) => m.StaffReconciliation),
+  },
   {
     path: 'users',
     canActivateChild: [requireRole('Admin')],
@@ -76,7 +80,7 @@ export const staffRoutes: Routes = [
   placeholderRoute(
     'reconciliation',
     'Reconciliation',
-    'Reconciliation is not implemented yet. This view will use a selected deal.',
+    'Choose a deal to reconcile its inventory.',
     { url: '/staff/deals', label: 'Go to deal management' },
   ),
   placeholderRoute('**', 'Page not found', 'Check the address or return to the staff dashboard.', {

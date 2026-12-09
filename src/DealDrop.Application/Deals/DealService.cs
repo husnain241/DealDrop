@@ -26,6 +26,10 @@ public sealed class DealService(IDealStore store)
         CancellationToken cancellationToken) =>
         store.LedgerAsync(id, actor, DealPaging.Validate(page, pageSize), cancellationToken);
 
+    public async Task<InventoryReconciliationDto> ReconcileInventoryAsync(Guid id, DealActor actor,
+        CancellationToken cancellationToken) =>
+        (await store.ReadReconciliationAsync(id, actor, cancellationToken)).Evaluate();
+
     public async Task<StaffDealDto> CreateAsync(CreateDealInput input, DealActor actor, CancellationToken cancellationToken)
     {
         var details = ValidateDetails(input);

@@ -11,7 +11,7 @@ namespace DealDrop.Api.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/v1/staff/deals")]
 [RequestSizeLimit(32 * 1024)]
-public sealed class StaffDealsController(DealService deals) : ControllerBase
+public sealed class StaffDealsController(DealService deals, ILogger<StaffDealsController> logger) : ControllerBase
 {
     [HttpGet]
     public Task<DealPage<StaffDealDto>> List(CancellationToken cancellationToken, int page = 1, int pageSize = 20) =>
@@ -48,6 +48,24 @@ public sealed class StaffDealsController(DealService deals) : ControllerBase
     [HttpGet("{id:guid}/ledger")]
     public Task<LedgerPageDto> Ledger(Guid id, CancellationToken cancellationToken, int page = 1,
         int pageSize = 20) => deals.GetLedgerAsync(id, Actor, page, pageSize, cancellationToken);
+
+    [HttpGet("{id:guid}/inventory/reconciliation")]
+    [HttpGet("{id:guid}/reconciliation")]
+    [ProducesResponseType<InventoryReconciliationDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<InventoryReconciliationDto> ReconcileInventory(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await deals.ReconcileInventoryAsync(id, Actor, cancellationToken);
+        if (!result.IsConsistent)
+        {
+            logger.LogWarning("Inventory discrepancies for deal {DealId} at {ReconciledAt}: {Discrepancies}",
+                id, result.ReconciledAt, string.Join(" ", result.Discrepancies));
+        }
+
+        return result;
+    }
 
     private DealActor Actor
     {

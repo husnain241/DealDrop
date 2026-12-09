@@ -58,6 +58,19 @@ describe('Deal API', () => {
     });
   });
 
+  it('reconciles via the protected read endpoint without fetching a CSRF token', async () => {
+    const pending = firstValueFrom(api.reconcileInventory('deal/id'));
+    const rejection = expect(pending).rejects.toMatchObject({ status: 401 });
+    const request = http.expectOne({
+      method: 'GET',
+      url: '/api/v1/staff/deals/deal%2Fid/inventory/reconciliation',
+    });
+    request.flush({}, { status: 401, statusText: 'Unauthorized' });
+    await rejection;
+    expect(csrf).not.toHaveBeenCalled();
+    expect(clearSession).toHaveBeenCalledOnce();
+  });
+
   it('bootstraps CSRF before sending an empty schedule POST or a typed adjustment', async () => {
     document.cookie = 'XSRF-TOKEN=xsrf-test; Path=/';
     const scheduled = firstValueFrom(api.schedule('sample'));
