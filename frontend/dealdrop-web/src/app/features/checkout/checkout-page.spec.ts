@@ -52,6 +52,9 @@ const order: Order = {
   totalAmount: 26.5,
   currency: 'USD',
   createdAt: held.createdAt,
+  dealTitle: 'Travel mug',
+  quantity: held.quantity,
+  unitPrice: held.unitPrice,
 };
 const mockDeal = {
   title: 'Travel mug',
@@ -215,8 +218,6 @@ describe('Order pages', () => {
           useValue: { paramMap: of(convertToParamMap({ id: order.id })) },
         },
         { provide: AuthService, useValue: { user: signal(user) } },
-        { provide: ReservationApi, useValue: { get: () => of({ data: held }) } },
-        { provide: DealApi, useValue: { publicDeal: () => of({ data: mockDeal }) } },
         {
           provide: PaymentApi,
           useValue: {

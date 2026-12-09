@@ -18,6 +18,8 @@ export interface HoldReceipt {
 export interface Reservation extends Omit<HoldReceipt, 'status'> {
   dealId: string;
   customerId: string;
+  dealTitle?: string | null;
+  customerName?: string | null;
   status: ReservationStatus;
   createdAt: string;
   updatedAt: string;

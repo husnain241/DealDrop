@@ -34,6 +34,9 @@ export interface Order {
   totalAmount: number;
   currency: string;
   createdAt: string;
+  dealTitle?: string | null;
+  quantity?: number | null;
+  unitPrice?: number | null;
 }
 
 const base = '/api/v1';

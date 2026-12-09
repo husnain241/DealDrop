@@ -39,22 +39,38 @@ internal sealed partial class PostgresDealStore(DealDropDbContext database, ILog
         return row is null ? throw DealException.Missing() : new DealSnapshot(row.Deal, row.Inventory, now);
     }
 
-    public async Task<DealPage<LedgerEntryDto>> LedgerAsync(Guid id, DealActor actor, DealPaging paging,
+    public async Task<LedgerPageDto> LedgerAsync(Guid id, DealActor actor, DealPaging paging,
         CancellationToken cancellationToken)
     {
-        if (!await StaffDeals(actor).AnyAsync(deal => deal.Id == id, cancellationToken))
-        {
-            throw DealException.Missing();
-        }
+        var deal = await (from item in StaffDeals(actor)
+                          join inventory in database.DealInventories on item.Id equals inventory.DealId
+                          where item.Id == id
+                          select new
+                          {
+                              item.Title,
+                              Inventory = new InventoryDto(item.Id, inventory.TotalStock, inventory.AvailableStock,
+                                  inventory.HeldStock, inventory.SoldStock, inventory.UpdatedAt)
+                          }).SingleOrDefaultAsync(cancellationToken) ?? throw DealException.Missing();
 
         var query = database.StockLedgerEntries.AsNoTracking().Where(entry => entry.DealId == id);
         var count = await query.CountAsync(cancellationToken);
         var rows = await query.OrderBy(entry => entry.CreatedAt).ThenBy(entry => entry.Id)
-            .Skip(paging.Offset).Take(paging.PageSize).ToListAsync(cancellationToken);
-        return new DealPage<LedgerEntryDto>(rows.Select(entry => new LedgerEntryDto(entry.Id, entry.DealId,
-            entry.ReservationId, entry.ActorUserId, entry.ActorType.ToString(), entry.MovementType.ToString(),
-            entry.TotalDelta, entry.AvailableDelta, entry.HeldDelta, entry.SoldDelta, entry.Reason, entry.CreatedAt)).ToArray(),
-            paging.Page, paging.PageSize, count);
+            .Skip(paging.Offset).Take(paging.PageSize)
+            .Select(entry => new
+            {
+                Entry = entry,
+                ActorName = database.Users.Where(user => user.Id == entry.ActorUserId)
+                    .Select(user => user.FullName).FirstOrDefault(),
+                ActorRole = (from membership in database.UserRoles
+                             join role in database.Roles on membership.RoleId equals role.Id
+                             where membership.UserId == entry.ActorUserId
+                             select role.Name).FirstOrDefault()
+            }).ToListAsync(cancellationToken);
+        return new LedgerPageDto(rows.Select(row => new LedgerEntryDto(row.Entry.Id, row.Entry.DealId,
+            row.Entry.ReservationId, row.Entry.ActorUserId, row.Entry.ActorType.ToString(), row.Entry.MovementType.ToString(),
+            row.Entry.TotalDelta, row.Entry.AvailableDelta, row.Entry.HeldDelta, row.Entry.SoldDelta, row.Entry.Reason,
+            row.Entry.CreatedAt) { ActorName = row.ActorName, ActorRole = row.ActorRole }).ToArray(),
+            paging.Page, paging.PageSize, count, deal.Title, deal.Inventory);
     }
 
     public async Task<DealSnapshot> CreateAsync(DealActor actor,

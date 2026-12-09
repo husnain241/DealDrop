@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { AuthService } from './auth.service';
+import { userRoleLabel } from '../users/users-api';
 
 @Component({
   selector: 'app-account-page',
@@ -13,7 +14,7 @@ import { AuthService } from './auth.service';
           <dt>Email address</dt>
           <dd>{{ account.email }}</dd>
           <dt>Role</dt>
-          <dd>{{ account.role === 'DealManager' ? 'Deal Manager' : account.role }}</dd>
+          <dd>{{ roleLabel(account.role) }}</dd>
         </dl>
       }
     </section>
@@ -30,4 +31,5 @@ import { AuthService } from './auth.service';
 })
 export class AccountPage {
   protected readonly user = inject(AuthService).user;
+  protected readonly roleLabel = userRoleLabel;
 }

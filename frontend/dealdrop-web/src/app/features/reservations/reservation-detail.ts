@@ -20,6 +20,7 @@ import {
   timer,
 } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { RecordReference } from '../../shared/record-reference';
 import { Deal, DealApi, Page } from '../deals/deal-api';
 import { PaymentHistory } from '../checkout/payment-history';
 import { PaymentRequests } from '../checkout/payment-requests';
@@ -55,6 +56,7 @@ class CancelReservationDialog {}
     MatDialogModule,
     ReservationBadge,
     PaymentHistory,
+    RecordReference,
   ],
   templateUrl: './reservation-detail.html',
   styleUrls: ['../deals/deal-ui.scss', './reservations.scss'],

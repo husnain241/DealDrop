@@ -1,28 +1,25 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, inject, input, signal } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { Component, input } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
-import { catchError, map, of, switchMap, tap } from 'rxjs';
+import { RecordReference, shortReference } from '../../shared/record-reference';
 import { StatusBadge } from '../../shared/status-badge';
-import { DealApi } from '../deals/deal-api';
-import { Reservation, ReservationApi } from '../reservations/reservation-api';
 import { Order } from './payment-api';
 
 @Component({
   selector: 'app-order-summary',
-  imports: [CurrencyPipe, DatePipe, MatButtonModule, RouterLink, StatusBadge],
+  imports: [CurrencyPipe, DatePipe, MatButtonModule, RouterLink, StatusBadge, RecordReference],
   styleUrls: ['../deals/deal-ui.scss', './checkout.scss'],
   template: `
     <article class="panel checkout-panel">
       <header class="order-heading">
-        <h2>{{ title() ?? 'Deal order' }}</h2>
+        <h2>{{ order().dealTitle ?? 'Deal order' }}</h2>
         <app-status-badge tone="success">Confirmed</app-status-badge>
       </header>
       <dl class="facts">
         <div>
-          <dt>Order ID</dt>
-          <dd>{{ order().id }}</dd>
+          <dt>Order reference</dt>
+          <dd><app-record-reference [id]="order().id" entity="order" [copyable]="detail()" /></dd>
         </div>
         <div>
           <dt>Confirmed</dt>
@@ -36,18 +33,14 @@ import { Order } from './payment-api';
           <dt>Currency</dt>
           <dd>{{ order().currency }}</dd>
         </div>
-        @if (reservation(); as held) {
-          <div>
-            <dt>Deal</dt>
-            <dd>{{ held.dealId }}</dd>
-          </div>
+        @if (order().quantity != null) {
           <div>
             <dt>Quantity</dt>
-            <dd>{{ held.quantity }}</dd>
+            <dd>{{ order().quantity }}</dd>
           </div>
           <div>
             <dt>Reserved unit price</dt>
-            <dd>{{ held.unitPrice | currency: held.currency }}</dd>
+            <dd>{{ order().unitPrice | currency: order().currency }}</dd>
           </div>
         }
       </dl>
@@ -59,7 +52,7 @@ import { Order } from './payment-api';
         <a
           mat-button
           [routerLink]="['/my-orders', order().id]"
-          [attr.aria-label]="'View order ' + order().id"
+          [attr.aria-label]="'View order ' + reference(order().id)"
         >
           View order
         </a>
@@ -68,30 +61,7 @@ import { Order } from './payment-api';
   `,
 })
 export class OrderSummary {
-  private readonly reservations = inject(ReservationApi);
-  private readonly deals = inject(DealApi);
   readonly order = input.required<Order>();
   readonly detail = input(false);
-  protected readonly reservation = signal<Reservation | null>(null);
-  protected readonly title = signal<string | null>(null);
-
-  constructor() {
-    toObservable(this.order)
-      .pipe(
-        tap(() => {
-          this.reservation.set(null);
-          this.title.set(null);
-        }),
-        switchMap((order) =>
-          this.reservations.get(order.reservationId, false).pipe(
-            tap(({ data }) => this.reservation.set(data)),
-            switchMap(({ data }) => this.deals.publicDeal(data.dealId)),
-            map(({ data }) => data.title),
-            catchError(() => of(null)),
-          ),
-        ),
-        takeUntilDestroyed(),
-      )
-      .subscribe((title) => this.title.set(title));
-  }
+  protected readonly reference = shortReference;
 }

@@ -3,12 +3,13 @@ import { Component, DestroyRef, inject, input, output, signal, TemplateRef } fro
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { DealApi, StaffDeal, dealError } from './deal-api';
 
 @Component({
   selector: 'app-schedule-deal',
-  imports: [DatePipe, MatButtonModule, MatDialogModule],
+  imports: [DatePipe, MatButtonModule, MatDialogModule, RouterLink],
   template: `
     <button mat-stroked-button type="button" (click)="open(confirmation)">Schedule</button>
     <ng-template #confirmation>
@@ -16,14 +17,22 @@ import { DealApi, StaffDeal, dealError } from './deal-api';
       <mat-dialog-content>
         <p>
           Publish this deal with a start of {{ item().deal.goLiveAt | date: 'medium' }} and an end
-          of {{ item().deal.endAt | date: 'medium' }}? Deal details will be locked after scheduling.
+          of {{ item().deal.endAt | date: 'medium' }} in {{ timeZone }}? Deal details will be locked
+          after scheduling.
         </p>
         @if (error()) {
           <p class="error" role="alert">{{ error() }}</p>
         }
       </mat-dialog-content>
       <mat-dialog-actions align="end">
-        <button mat-button mat-dialog-close type="button" [disabled]="pending()">Cancel</button>
+        @if (!pending()) {
+          <a mat-button mat-dialog-close [routerLink]="['/staff/deals', item().deal.id, 'edit']"
+            >Edit schedule</a
+          >
+        }
+        <button mat-button mat-dialog-close type="button" cdkFocusInitial [disabled]="pending()">
+          Cancel
+        </button>
         <button mat-flat-button type="button" (click)="schedule()" [disabled]="pending()">
           {{ pending() ? 'Scheduling...' : 'Confirm schedule' }}
         </button>
@@ -41,6 +50,7 @@ export class ScheduleAction {
   private readonly dialog = inject(MatDialog);
   private confirmation?: MatDialogRef<unknown>;
   protected readonly error = signal('');
+  protected readonly timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   constructor() {
     this.destroyRef.onDestroy(() => this.confirmation?.close());

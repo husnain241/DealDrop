@@ -74,12 +74,17 @@ public sealed partial class ReservationApiTests(PostgreSqlFixture postgres) : IC
         using var detail = await browser.GetAsync(path);
         var reservation = await BodyAsync<ReservationDto>(detail, 200);
         Assert.Equal(customer.Id, reservation.CustomerId);
+        Assert.Equal("Test deal", reservation.DealTitle);
+        Assert.DoesNotContain("\"customerName\"", await detail.Content.ReadAsStringAsync());
         Assert.Equal(TimeSpan.FromMinutes(5), reservation.ExpiresAt - reservation.CreatedAt);
         await AssertInventoryAsync(deal, 2, 0, 2, 0);
         using var customerList = await browser.GetAsync(Reservations + "/me?pageSize=1");
         Assert.Equal(receipt.Id, Assert.Single((await BodyAsync<ReservationPage<ReservationDto>>(customerList, 200)).Items).Id);
         using var ownerList = await ownerBrowser.GetAsync(Staff);
-        Assert.Equal(receipt.Id, Assert.Single((await BodyAsync<ReservationPage<ReservationDto>>(ownerList, 200)).Items).Id);
+        var staffReservation = Assert.Single((await BodyAsync<ReservationPage<ReservationDto>>(ownerList, 200)).Items);
+        Assert.Equal(receipt.Id, staffReservation.Id);
+        Assert.Equal("customer", staffReservation.CustomerName);
+        Assert.Equal(reservation.DealTitle, staffReservation.DealTitle);
         using var adminDetail = await adminBrowser.GetAsync($"{Staff}/{receipt.Id}");
         Assert.Equal(receipt.Id, (await BodyAsync<ReservationDto>(adminDetail, 200)).Id);
         using var foreignManager = await otherBrowser.GetAsync($"{Staff}/{receipt.Id}");

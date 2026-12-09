@@ -6,6 +6,7 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { catchError, EMPTY, startWith, Subject, switchMap, tap } from 'rxjs';
 import { StatusBadge } from '../../shared/status-badge';
+import { RecordReference } from '../../shared/record-reference';
 import { Page } from '../deals/deal-api';
 import { Payment, PaymentApi, paymentError } from './payment-api';
 
@@ -18,6 +19,7 @@ import { Payment, PaymentApi, paymentError } from './payment-api';
     MatPaginatorModule,
     MatProgressSpinnerModule,
     StatusBadge,
+    RecordReference,
   ],
   styleUrl: '../deals/deal-ui.scss',
   styles: `
@@ -59,6 +61,12 @@ import { Payment, PaymentApi, paymentError } from './payment-api';
               >
             </h3>
             <dl class="facts">
+              <div>
+                <dt>Payment reference</dt>
+                <dd>
+                  <app-record-reference [id]="payment.id" entity="payment" [copyable]="true" />
+                </dd>
+              </div>
               <div>
                 <dt>Amount</dt>
                 <dd>{{ payment.amount | currency: payment.currency }}</dd>

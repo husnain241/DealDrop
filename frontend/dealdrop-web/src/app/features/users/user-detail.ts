@@ -6,6 +6,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, EMPTY, finalize, map, startWith, Subject, switchMap } from 'rxjs';
 import { Account, AuthService, Role } from '../auth/auth.service';
+import { RecordReference } from '../../shared/record-reference';
 import { UserRoleBadge, UserStatusBadge } from './user-badges';
 import { UsersApi, userError, userRoleLabel, userRoles } from './users-api';
 
@@ -20,6 +21,7 @@ type Change = { kind: 'role'; role: Role } | { kind: 'status'; isActive: boolean
     MatProgressSpinnerModule,
     UserRoleBadge,
     UserStatusBadge,
+    RecordReference,
   ],
   templateUrl: './user-detail.html',
   styleUrl: '../deals/deal-ui.scss',

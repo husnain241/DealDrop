@@ -19,6 +19,11 @@ public sealed record ReservationDto(Guid Id, Guid DealId, Guid CustomerId, int Q
     decimal UnitPrice, string Currency, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt, DateTimeOffset UpdatedAt,
     DateTimeOffset? CancelledAt, DateTimeOffset? ExpiredAt, DateTimeOffset? ConfirmedAt)
 {
+    public string? DealTitle { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CustomerName { get; init; }
+
     public static ReservationDto From(Reservation value) =>
         new(value.Id, value.DealId, value.CustomerId, value.Quantity, value.Status.ToString(),
             value.UnitPrice, value.Currency, value.CreatedAt, value.ExpiresAt, value.UpdatedAt,

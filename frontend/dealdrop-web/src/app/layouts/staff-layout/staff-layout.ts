@@ -33,20 +33,21 @@ import { AuthService } from '../../features/auth/auth.service';
             {{ user()?.role === 'Admin' ? 'Admin workspace' : 'Deal Manager workspace' }}
           </p>
           <nav aria-label="Staff navigation">
-            <a routerLink="/staff/dashboard" routerLinkActive="active" ariaCurrentWhenActive="page"
+            <a routerLink="/staff/dashboard" (click)="expanded.set(false)" routerLinkActive="active" ariaCurrentWhenActive="page"
               >Dashboard</a
             >
-            <a routerLink="/staff/deals" routerLinkActive="active" ariaCurrentWhenActive="page"
+            <a routerLink="/staff/deals" (click)="expanded.set(false)" routerLinkActive="active" ariaCurrentWhenActive="page"
               >Deal management</a
             >
             <a
               routerLink="/staff/reservations"
+              (click)="expanded.set(false)"
               routerLinkActive="active"
               ariaCurrentWhenActive="page"
               >Reservations</a
             >
             @if (user()?.role === 'Admin') {
-              <a routerLink="/staff/users" routerLinkActive="active" ariaCurrentWhenActive="page"
+              <a routerLink="/staff/users" (click)="expanded.set(false)" routerLinkActive="active" ariaCurrentWhenActive="page"
                 >User management</a
               >
             }

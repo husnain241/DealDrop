@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { catchError, defer, map, Observable, switchMap, throwError } from 'rxjs';
-import { AuthService } from '../auth/auth.service';
+import { AuthService, Role } from '../auth/auth.service';
 
 export type DealStatus = 'Draft' | 'Scheduled' | 'Live' | 'SoldOut' | 'Ended';
 
@@ -51,6 +51,8 @@ export interface LedgerEntry {
   reservationId: string | null;
   actorUserId: string | null;
   actorType: 'User' | 'System';
+  actorName?: string | null;
+  actorRole?: Role | null;
   movementType: string;
   totalDelta: number;
   availableDelta: number;
@@ -65,6 +67,11 @@ export interface Page<T> {
   page: number;
   pageSize: number;
   totalCount: number;
+}
+
+export interface LedgerPage extends Page<LedgerEntry> {
+  dealTitle?: string;
+  inventory?: Inventory;
 }
 
 export interface StockAdjustment {
@@ -129,9 +136,9 @@ export class DealApi {
     );
   }
 
-  ledger(id: string, page: number, pageSize: number): Observable<Page<LedgerEntry>> {
+  ledger(id: string, page: number, pageSize: number): Observable<LedgerPage> {
     return this.staffRequest(
-      this.http.get<Page<LedgerEntry>>(itemPath(staffPath, id) + '/ledger', {
+      this.http.get<LedgerPage>(itemPath(staffPath, id) + '/ledger', {
         params: { page, pageSize },
       }),
     );
