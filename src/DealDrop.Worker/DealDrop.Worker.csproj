@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.12" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DealDrop.UnitTests" />
+    <ProjectReference Include="../DealDrop.Application/DealDrop.Application.csproj" />
+    <ProjectReference Include="../DealDrop.Infrastructure/DealDrop.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

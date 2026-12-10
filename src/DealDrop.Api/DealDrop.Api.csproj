@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../DealDrop.Application/DealDrop.Application.csproj" />
+    <ProjectReference Include="../DealDrop.Infrastructure/DealDrop.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DealDrop.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

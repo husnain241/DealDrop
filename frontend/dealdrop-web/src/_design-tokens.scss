@@ -1,0 +1,33 @@
+﻿$font: Inter, system-ui, sans-serif;
+$compact: 42rem;
+$navigation: 48rem;
+$editor: 60rem;
+
+:root {
+  --dd-background: #09090b;
+  --dd-surface: #121215;
+  --dd-elevated: #18181b;
+  --dd-hover: #27272a;
+  --dd-brand: #10b981;
+  --dd-live: #22c55e;
+  --dd-brand-hover: #059669;
+  --dd-gold: #facc15;
+  --dd-gold-muted: #eab308;
+  --dd-text: #f8fafc;
+  --dd-secondary: #94a3b8;
+  --dd-muted: #a1a1aa;
+  --dd-border: rgb(255 255 255 / 8%);
+  --dd-outline: #71717a;
+  --dd-error: #fca5a5;
+  --dd-info: #93c5fd;
+  --dd-radius: 0.875rem;
+  --dd-radius-lg: 1.25rem;
+  --dd-shadow: 0 16px 40px rgb(0 0 0 / 26%);
+  --dd-motion: 180ms ease;
+  --dd-focus: #6ee7b7;
+  --dd-image-surface: #16171c;
+  --dd-space: 0.5rem;
+  --dd-gutter: clamp(1rem, 2.5vw, 2rem);
+  --dd-width: 90rem;
+  --dd-font: #{$font};
+}

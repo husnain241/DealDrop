@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DealDrop.Api/DealDrop.Api.csproj" />
+    <Project Path="src/DealDrop.Application/DealDrop.Application.csproj" />
+    <Project Path="src/DealDrop.Domain/DealDrop.Domain.csproj" />
+    <Project Path="src/DealDrop.Infrastructure/DealDrop.Infrastructure.csproj" />
+    <Project Path="src/DealDrop.PaymentMock/DealDrop.PaymentMock.csproj" />
+    <Project Path="src/DealDrop.Worker/DealDrop.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DealDrop.IntegrationTests/DealDrop.IntegrationTests.csproj" />
+    <Project Path="tests/DealDrop.PaymentMock.Tests/DealDrop.PaymentMock.Tests.csproj" />
+    <Project Path="tests/DealDrop.UnitTests/DealDrop.UnitTests.csproj" />
+  </Folder>
+</Solution>

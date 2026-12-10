@@ -1,0 +1,182 @@
+<section class="deal-page" [attr.aria-busy]="loading()">
+  @if (id()) {
+    <a mat-button routerLink="/deals">Back to deals</a>
+  } @else {
+    <header class="catalog-heading">
+      <div class="hero-copy">
+        <span class="hero-eyebrow">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          Limited-stock flash drops
+        </span>
+        <h1>Flash deals on DealDrop</h1>
+        <p>Shop live offers and see when upcoming deals open for reservations.</p>
+      </div>
+      @if (view(); as result) {
+        <dl class="hero-stats" aria-label="Marketplace summary">
+          <div>
+            <dt>Live now</dt>
+            <dd class="stat-live">{{ liveCount() }}</dd>
+          </div>
+          <div>
+            <dt>Upcoming</dt>
+            <dd class="stat-upcoming">{{ upcomingCount() }}</dd>
+          </div>
+          <div>
+            <dt>Total listed</dt>
+            <dd>{{ result.total }}</dd>
+          </div>
+        </dl>
+      }
+    </header>
+  }
+  @if (loading()) {
+    @if (id()) {
+      <mat-spinner diameter="30" aria-label="Loading deal" />
+    } @else {
+      <app-catalog-skeleton />
+    }
+  } @else if (error()) {
+    <div class="notice" role="alert">
+      @if (id()) {
+        <h1>Deal unavailable</h1>
+      }
+      <p>{{ error() }}</p>
+      <button mat-stroked-button type="button" (click)="load()">Try again</button>
+    </div>
+  } @else if (view(); as result) {
+    @if (!id() && result.total > 0) {
+      <div class="filters panel toolbar">
+        <div class="toolbar-summary">
+          <h2>Current drops</h2>
+          <p>
+            Showing {{ visibleDeals().length }} of {{ result.deals.length }} on this page
+          </p>
+        </div>
+        <label class="filter-field">
+          <span>Status on this page</span>
+          <select #status [value]="statusFilter()" (change)="statusFilter.set(status.value)">
+            <option value="">All statuses</option>
+            <option value="Live">Live</option>
+            <option value="Scheduled">Upcoming</option>
+          </select>
+        </label>
+      </div>
+    }
+    @if (visibleDeals().length === 0) {
+      <div class="notice">
+        <h2>No deals to show</h2>
+        <p>{{ statusFilter() ? 'Try another status or page.' : 'Check back for new offers.' }}</p>
+      </div>
+    } @else {
+      <div [class]="id() ? 'deal-detail' : 'catalog-grid'">
+        @for (deal of visibleDeals(); track deal.id) {
+          <article class="product-card">
+            <div class="product-media">
+              <app-deal-image [source]="deal.imageUrl" [title]="deal.title" [priority]="!!id()" />
+            </div>
+            <div class="product-body">
+              <div class="product-labels">
+                <app-deal-status [status]="deal.status" />
+                @if (discount(deal) > 0) {
+                  <span class="discount">{{ discount(deal) }}% off</span>
+                }
+              </div>
+              @if (id()) {
+                <h1>{{ deal.title }}</h1>
+              } @else {
+                <h2>{{ deal.title }}</h2>
+              }
+              <p class="description">{{ deal.description }}</p>
+              @if (id()) {
+                <div class="price">
+                  <strong aria-label="Deal price">{{
+                    deal.dealPrice | currency: deal.currency
+                  }}</strong>
+                  <del aria-label="Original price">{{
+                    deal.originalPrice | currency: deal.currency
+                  }}</del>
+                </div>
+                <p class="availability">
+                  @if (deal.status === 'SoldOut') {
+                    Out of stock
+                  } @else {
+                    {{ deal.availableStock }} available
+                  }
+                </p>
+                <p class="countdown">{{ countdown(deal, now()) }}</p>
+                <dl class="facts">
+                  <div>
+                    <dt>Starts</dt>
+                    <dd>{{ deal.goLiveAt | date: 'medium' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Ends</dt>
+                    <dd>{{ deal.endAt | date: 'medium' }}</dd>
+                  </div>
+                  <div>
+                    <dt>Customer limit</dt>
+                    <dd>{{ deal.customerLimit }}</dd>
+                  </div>
+                  <div>
+                    <dt>Reservation hold</dt>
+                    <dd>{{ deal.holdDurationSeconds }} seconds</dd>
+                  </div>
+                </dl>
+              } @else {
+                <div class="card-footer">
+                  <div class="price">
+                    <strong aria-label="Deal price">{{
+                      deal.dealPrice | currency: deal.currency
+                    }}</strong>
+                    <del aria-label="Original price">{{
+                      deal.originalPrice | currency: deal.currency
+                    }}</del>
+                  </div>
+                  <div class="deal-meta">
+                    <p class="availability">
+                      @if (deal.status === 'SoldOut') {
+                        Out of stock
+                      } @else {
+                        {{ deal.availableStock }} available
+                      }
+                    </p>
+                    <p class="countdown">{{ countdown(deal, now()) }}</p>
+                  </div>
+                  <a
+                    mat-flat-button
+                    [class.secondary-cta]="!(deal.status === 'Live' && deal.availableStock > 0)"
+                    [routerLink]="['/deals', deal.id]"
+                    [attr.aria-label]="
+                      (deal.status === 'Live' && deal.availableStock > 0
+                        ? 'Reserve '
+                        : 'View details for ') + deal.title
+                    "
+                  >
+                    {{
+                      deal.status === 'Live' && deal.availableStock > 0
+                        ? 'Reserve now'
+                        : 'View details'
+                    }}
+                  </a>
+                </div>
+              }
+            </div>
+          </article>
+        }
+      </div>
+    }
+    @if (!id() && result.total > 0) {
+      <mat-paginator
+        [length]="result.total"
+        [pageIndex]="page() - 1"
+        [pageSize]="pageSize()"
+        [pageSizeOptions]="[12, 24, 48]"
+        (page)="changePage($event)"
+        aria-label="Deals pagination"
+      />
+    }
+  }
+  @if (id(); as dealId) {
+    <app-reserve-panel [dealId]="dealId" [deal]="view()?.deals?.[0]" />
+  }
+</section>

@@ -1,0 +1,193 @@
+name: dealdrop
+
+x-dealdrop-database: &dealdrop-database
+  Postgres__Host: postgres
+  Postgres__Port: "5432"
+  Postgres__Database: dealdrop_db
+  Postgres__Username: ${DEALDROP_DB_USER:-dealdrop_app}
+  Postgres__Password: ${DEALDROP_DB_PASSWORD:?Set DEALDROP_DB_PASSWORD in .env}
+
+x-dealdrop-payment-client: &dealdrop-payment-client
+  PaymentMock__BaseUrl: http://payment-mock:8080
+  PaymentMock__ServiceKey: ${PAYMENT_MOCK_SERVICE_KEY:-}
+  PaymentMock__TimeoutSeconds: ${PAYMENT_MOCK_TIMEOUT_SECONDS:-3}
+  PaymentMock__PollSeconds: ${PAYMENT_RECONCILIATION_POLL_SECONDS:-2}
+  PaymentMock__BatchSize: ${PAYMENT_RECONCILIATION_BATCH_SIZE:-20}
+  PaymentMock__MaxBackoffSeconds: ${PAYMENT_RECONCILIATION_MAX_BACKOFF_SECONDS:-60}
+
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/dealdrop-web/Dockerfile
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:8443"
+    volumes:
+      - type: bind
+        source: ./.tmp/dealdrop-https/localhost.pem
+        target: /etc/nginx/tls/localhost.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./.tmp/dealdrop-https/localhost.key
+        target: /etc/nginx/tls/localhost.key
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      web:
+        ipv4_address: ${FRONTEND_PROXY_IP:-10.210.52.2}
+    mem_limit: 96m
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: src/DealDrop.Api/Dockerfile
+    environment:
+      <<: [*dealdrop-database, *dealdrop-payment-client]
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ReverseProxy__KnownProxy: ${FRONTEND_PROXY_IP:-10.210.52.2}
+      DataProtection__KeyPath: /var/lib/dealdrop/data-protection
+      Redis__Endpoint: redis:6379
+      Redis__PasswordFile: /run/secrets/redis_password
+    secrets: [redis_password]
+    volumes:
+      - api-protection-keys:/var/lib/dealdrop/data-protection
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [web, backend]
+    mem_limit: 256m
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  worker:
+    build:
+      context: .
+      dockerfile: src/DealDrop.Worker/Dockerfile
+    environment:
+      <<: [*dealdrop-database, *dealdrop-payment-client]
+      DealLifecycle__PollSeconds: ${DEAL_LIFECYCLE_POLL_SECONDS:-5}
+      DealLifecycle__BatchSize: ${DEAL_LIFECYCLE_BATCH_SIZE:-100}
+      ReservationExpiration__PollSeconds: ${RESERVATION_EXPIRATION_POLL_SECONDS:-5}
+      ReservationExpiration__BatchSize: ${RESERVATION_EXPIRATION_BATCH_SIZE:-100}
+      Redis__Endpoint: redis:6379
+      Redis__PasswordFile: /run/secrets/redis_password
+    secrets: [redis_password]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [backend]
+    mem_limit: 192m
+    stop_grace_period: 30s
+    healthcheck:
+      test: [CMD, grep, -zFxq, DealDrop.Worker.dll, /proc/1/cmdline]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  payment-mock:
+    build:
+      context: .
+      dockerfile: src/DealDrop.PaymentMock/Dockerfile
+    environment:
+      ASPNETCORE_HTTP_PORTS: "8080"
+      Postgres__Host: postgres
+      Postgres__Port: "5432"
+      Postgres__Database: payment_mock_db
+      Postgres__Username: ${PAYMENT_MOCK_DB_USER:-payment_mock_app}
+      Postgres__Password: ${PAYMENT_MOCK_DB_PASSWORD:?Set PAYMENT_MOCK_DB_PASSWORD in .env}
+      PaymentMock__ServiceKey: ${PAYMENT_MOCK_SERVICE_KEY:-}
+      PaymentMock__ResponseDelayMilliseconds: ${PAYMENT_MOCK_RESPONSE_DELAY_MILLISECONDS:-0}
+      PaymentMock__RandomDeclinePercent: ${PAYMENT_MOCK_RANDOM_DECLINE_PERCENT:-0}
+      PaymentMock__RandomTimeoutPercent: ${PAYMENT_MOCK_RANDOM_TIMEOUT_PERCENT:-0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [backend]
+    mem_limit: 256m
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  postgres:
+    image: postgres:17-alpine
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "work_mem=2MB"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dealdrop_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: postgres
+      DEALDROP_DB_USER: ${DEALDROP_DB_USER:-dealdrop_app}
+      DEALDROP_DB_PASSWORD: ${DEALDROP_DB_PASSWORD:?Set DEALDROP_DB_PASSWORD in .env}
+      DEALDROP_MIGRATION_DB_USER: ${DEALDROP_MIGRATION_DB_USER:-dealdrop_migrator}
+      DEALDROP_MIGRATION_DB_PASSWORD: ${DEALDROP_MIGRATION_DB_PASSWORD:?Set DEALDROP_MIGRATION_DB_PASSWORD in .env}
+      PAYMENT_MOCK_DB_USER: ${PAYMENT_MOCK_DB_USER:-payment_mock_app}
+      PAYMENT_MOCK_DB_PASSWORD: ${PAYMENT_MOCK_DB_PASSWORD:?Set PAYMENT_MOCK_DB_PASSWORD in .env}
+      PAYMENT_MOCK_MIGRATION_DB_USER: ${PAYMENT_MOCK_MIGRATION_DB_USER:-payment_mock_migrator}
+      PAYMENT_MOCK_MIGRATION_DB_PASSWORD: ${PAYMENT_MOCK_MIGRATION_DB_PASSWORD:?Set PAYMENT_MOCK_MIGRATION_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init-databases.sh:/docker-entrypoint-initdb.d/10-init-databases.sh:ro
+    networks: [backend]
+    mem_limit: 512m
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  redis:
+    image: redis:7.4-alpine
+    user: redis
+    entrypoint: ["/bin/sh", "/usr/local/bin/dealdrop-redis.sh"]
+    secrets: [redis_password]
+    tmpfs: ["/tmp:mode=1777"]
+    volumes:
+      - redis-data:/data
+      - ./docker/redis/start-redis.sh:/usr/local/bin/dealdrop-redis.sh:ro
+    networks: [backend]
+    mem_limit: 128m
+    healthcheck:
+      test: [CMD-SHELL, 'test "$$(REDISCLI_AUTH="$$(cat /run/secrets/redis_password)" redis-cli ping)" = PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+networks:
+  web:
+    ipam:
+      config:
+        - subnet: ${FRONTEND_WEB_SUBNET:-10.210.52.0/28}
+          # Dynamic addresses must stay clear of Nginx's trusted static address.
+          ip_range: ${FRONTEND_WEB_DYNAMIC_RANGE:-10.210.52.8/29}
+  backend:
+
+secrets:
+  redis_password:
+    file: ./.env.redis
+
+volumes:
+  api-protection-keys:
+  postgres-data:
+  redis-data:

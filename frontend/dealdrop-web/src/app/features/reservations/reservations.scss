@@ -1,0 +1,34 @@
+.reservation-card,
+.timeline {
+  display: grid;
+  gap: 0.9rem;
+}
+.identifier {
+  overflow-wrap: anywhere;
+  font-size: 0.86em;
+}
+.timeline-row {
+  display: grid;
+  gap: 0.45rem;
+  padding-block: 0.75rem;
+  border-block-end: 1px solid var(--mat-sys-outline-variant);
+}
+.timeline-row p {
+  overflow-wrap: anywhere;
+}
+
+.reservation-card > .actions {
+  border-block-start: 1px solid var(--dd-border);
+  padding-block-start: 0.65rem;
+}
+.reservation-card > header {
+  align-items: center;
+}
+.reservation-image {
+  max-width: 22rem;
+  border: 1px solid var(--dd-border);
+  border-radius: var(--dd-radius);
+}
+.timeline-row:last-child {
+  border-block-end: 0;
+}

@@ -1,0 +1,127 @@
+<section class="deal-page" [attr.aria-busy]="loading()">
+  <header>
+    <div>
+      <h1>Deal management</h1>
+      <p>
+        {{
+          user()?.role === 'Admin'
+            ? 'View and manage all staff deals.'
+            : 'View and manage the deals you own.'
+        }}
+      </p>
+    </div>
+    @if (user()?.isActive) {
+      <a mat-flat-button routerLink="/staff/deals/create">Create deal</a>
+    }
+  </header>
+  @if (message()) {
+    <p role="status">{{ message() }}</p>
+  }
+  @if (loading()) {
+    <mat-spinner diameter="30" aria-label="Loading staff deals" />
+  } @else if (error()) {
+    <div class="notice" role="alert">
+      <p>{{ error() }}</p>
+      <button mat-stroked-button type="button" (click)="refresh()">Try again</button>
+    </div>
+  } @else if (result(); as page) {
+    @if (page.totalCount) {
+      <div class="filters panel">
+        <label>
+          Search titles on this page
+          <input #search type="search" [value]="query()" (input)="query.set(search.value)" />
+        </label>
+        <label>
+          Status on this page
+          <select #status [value]="statusFilter()" (change)="statusFilter.set(status.value)">
+            <option value="">All statuses</option>
+            <option value="Draft">Draft</option>
+            <option value="Scheduled">Scheduled</option>
+            <option value="Live">Live</option>
+            <option value="SoldOut">Sold out</option>
+            <option value="Ended">Ended</option>
+          </select>
+        </label>
+      </div>
+    }
+    @if (visibleDeals().length) {
+      <div class="table-region" role="region" aria-label="Scrollable deal list" tabindex="0">
+        <table aria-label="Staff deals">
+          <thead>
+            <tr>
+              <th scope="col">Deal</th>
+              <th scope="col">Status</th>
+              <th scope="col">Price</th>
+              <th scope="col">Available / total</th>
+              <th scope="col">Schedule</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of visibleDeals(); track item.deal.id) {
+              @let allowed = actions(user(), item);
+              <tr>
+                <th scope="row">
+                  <div class="deal-cell">
+                    <app-deal-image
+                      class="deal-thumb"
+                      [source]="item.deal.imageUrl"
+                      [title]="item.deal.title"
+                    />
+                    <span>{{ item.deal.title }}</span>
+                  </div>
+                </th>
+                <td><app-deal-status [status]="item.deal.status" /></td>
+                <td>
+                  <div class="price">
+                    <strong>{{ item.deal.dealPrice | currency: item.deal.currency }}</strong>
+                    <del>{{ item.deal.originalPrice | currency: item.deal.currency }}</del>
+                  </div>
+                </td>
+                <td>{{ item.inventory.availableStock }} / {{ item.inventory.totalStock }}</td>
+                <td>
+                  <small>Starts</small> {{ item.deal.goLiveAt | date: 'medium' }}<br />
+                  <small>Ends</small> {{ item.deal.endAt | date: 'medium' }}
+                </td>
+                <td>
+                  <div class="actions">
+                    <a mat-button [routerLink]="['/staff/deals', item.deal.id]">View</a>
+                    @if (allowed.edit) {
+                      <a mat-stroked-button [routerLink]="['/staff/deals', item.deal.id, 'edit']"
+                        >Edit</a
+                      >
+                    }
+                    @if (allowed.schedule) {
+                      <app-schedule-deal [item]="item" (scheduled)="scheduled()" />
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="notice">
+        <h2>No deals on this page</h2>
+        <p>
+          {{
+            query() || statusFilter()
+              ? 'Try another search, status, or page.'
+              : 'Create a deal or choose another page.'
+          }}
+        </p>
+      </div>
+    }
+    @if (page.totalCount) {
+      <mat-paginator
+        [length]="page.totalCount"
+        [pageIndex]="page.page - 1"
+        [pageSize]="page.pageSize"
+        [pageSizeOptions]="[20, 40, 80]"
+        (page)="changePage($event)"
+        aria-label="Staff deals pagination"
+      />
+    }
+  }
+</section>

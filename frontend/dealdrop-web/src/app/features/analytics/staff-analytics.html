@@ -1,0 +1,322 @@
+<section class="deal-page" aria-label="Staff analytics">
+  @if (dealId(); as id) {
+    <div class="actions">
+      <a mat-button [routerLink]="['/staff/deals', id]">Back to deal</a>
+      <a mat-button routerLink="/staff/dashboard">Dashboard</a>
+    </div>
+    <header>
+      <div>
+        <h1>{{ result()?.deal?.title ?? 'Deal analytics' }}</h1>
+        @if (result()?.deal; as deal) {
+          <p><app-deal-status [status]="deal.status" /></p>
+        }
+      </div>
+    </header>
+  }
+  <form class="panel analytics-filters" [formGroup]="form" (ngSubmit)="apply()" novalidate>
+    <div class="analytics-filter-row">
+      <div class="analytics-date-filter">
+        <span>Date range (UTC)</span>
+        <div class="analytics-date-control">
+          <mat-date-range-input [rangePicker]="datePicker">
+            <input matStartDate formControlName="from" aria-label="Start date (UTC)" placeholder="Start date" />
+            <input matEndDate formControlName="through" aria-label="End date (UTC)" placeholder="End date" />
+          </mat-date-range-input>
+          <mat-datepicker-toggle [for]="datePicker" />
+          <mat-date-range-picker #datePicker />
+        </div>
+      </div>
+      @if (!dealId()) {
+        <label>
+          Deal
+          <select formControlName="dealId" (change)="rememberDeal()">
+            <option value="">All accessible deals</option>
+            @if (selectedDealOutsidePage(); as selected) {
+              <option [value]="selected.deal.id">{{ selected.deal.title }}</option>
+            }
+            @for (item of deals()?.items ?? []; track item.deal.id) {
+              <option [value]="item.deal.id">{{ item.deal.title }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          Deal status now
+          <select formControlName="status">
+            <option value="">All statuses</option>
+            @for (status of dealStatuses; track status) {
+              <option [value]="status">{{ dealStatusLabel(status) }}</option>
+            }
+          </select>
+        </label>
+      }
+      <label>
+        Trend interval
+        <select formControlName="granularity">
+          <option value="day">Daily</option>
+          <option value="week">Weekly</option>
+        </select>
+      </label>
+      <label>
+        Trend currency
+        <select formControlName="trendCurrency">
+          <option value="">Automatic</option>
+          @for (code of currencies(); track code) {
+            <option [value]="code">{{ code }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    @if (dealListError()) {
+      <p class="error" role="alert">{{ dealListError() }}</p>
+    }
+    @if (filterError()) {
+      <p class="error" role="alert">{{ filterError() }}</p>
+    }
+    <div class="actions">
+      <button mat-flat-button type="submit" [disabled]="loading()">Apply filters</button>
+      <button mat-stroked-button type="button" (click)="refresh()" [disabled]="loading()">
+        Refresh
+      </button>
+      @if (deals(); as page) {
+        @if (page.totalCount > page.pageSize) {
+          <div class="actions" role="group" aria-label="Deal filter pages">
+            <button mat-button type="button" (click)="changeDealPage(page.page - 1)" [disabled]="page.page <= 1">
+              Previous deals
+            </button>
+            <button mat-button type="button" (click)="changeDealPage(page.page + 1)"
+              [disabled]="page.page * page.pageSize >= page.totalCount">
+              More deals
+            </button>
+          </div>
+        }
+      }
+    </div>
+  </form>
+
+  <div class="analytics-results" [attr.aria-busy]="loading()">
+    @if (loading()) {
+      <div class="actions">
+        <mat-spinner diameter="26" aria-label="Loading analytics" />
+        <p>Loading analytics…</p>
+      </div>
+    } @else if (error()) {
+      <div class="notice" role="alert">
+        <h2>Analytics unavailable</h2>
+        <p>{{ error() }}</p>
+      </div>
+    } @else if (result(); as report) {
+      <p class="report-time">
+        {{ report.period.from | date: 'mediumDate' : 'UTC' }} to
+        {{ lastIncludedDay() | date: 'mediumDate' : 'UTC' }} (UTC) ·
+        Last updated
+        <time [attr.datetime]="report.observedAt">{{ report.observedAt | date: 'medium' }}</time>
+      </p>
+      @if (!report.totalDeals) {
+        <p class="notice" role="status">No deals match these filters.</p>
+      } @else {
+        @if (
+          !report.totalReservations &&
+          !report.confirmedOrders &&
+          !report.payments.approved &&
+          !report.payments.declined
+        ) {
+          <p class="notice" role="status">
+            No reservation, order or completed payment activity in this date range.
+          </p>
+        }
+        <dl class="kpis" aria-label="Analytics summary">
+          @if (!dealId()) {
+            <div class="panel">
+              <dt>Deals now</dt>
+              <dd>{{ report.totalDeals | number }}</dd>
+            </div>
+          }
+          <div class="panel">
+            <dt>Reservations</dt>
+            <dd>{{ report.totalReservations | number }}</dd>
+          </div>
+          <div class="panel">
+            <dt>Confirmed orders</dt>
+            <dd>{{ report.confirmedOrders | number }}</dd>
+          </div>
+          <div class="panel">
+            <dt>Pending payments now</dt>
+            <dd>{{ report.payments.pending | number }}</dd>
+          </div>
+          <div class="panel">
+            <dt>Reservation conversion</dt>
+            <dd>
+              {{
+                report.reservationConversionRate === null
+                  ? 'N/A'
+                  : (report.reservationConversionRate | number: '1.0-2') + '%'
+              }}
+            </dd>
+          </div>
+          <div class="panel">
+            <dt>Reservation expiration</dt>
+            <dd>
+              {{
+                report.reservationExpirationRate === null
+                  ? 'N/A'
+                  : (report.reservationExpirationRate | number: '1.0-2') + '%'
+              }}
+            </dd>
+          </div>
+          <div class="panel">
+            <dt>Payment failure</dt>
+            <dd>
+              {{
+                report.paymentFailureRate === null
+                  ? 'N/A'
+                  : (report.paymentFailureRate | number: '1.0-2') + '%'
+              }}
+            </dd>
+          </div>
+        </dl>
+        <div class="analytics-grid">
+          <section class="panel detail-panel" aria-label="Confirmed revenue">
+            <h2>Confirmed revenue</h2>
+            @if (report.revenueByCurrency.length) {
+              <dl class="breakdown">
+                @for (sale of report.revenueByCurrency; track sale.currency) {
+                  <div>
+                    <dt>{{ sale.currency }}</dt>
+                    <dd>{{ currency(sale.revenue, sale.currency) }}</dd>
+                  </div>
+                }
+              </dl>
+            } @else {
+              <p>No confirmed orders in this period.</p>
+            }
+          </section>
+          <section class="panel detail-panel" aria-label="Inventory now">
+            <h2>Inventory now</h2>
+            @if (report.inventory; as stock) {
+              <app-inventory-summary [stock]="stock" />
+            } @else {
+              <p>Inventory unavailable for this selection.</p>
+            }
+            <p>
+              Sold inventory utilization
+              {{
+                report.inventoryUtilization === null
+                  ? 'N/A'
+                  : (report.inventoryUtilization | number: '1.0-2') + '%'
+              }}
+            </p>
+            @if (report.deal; as deal) {
+              @if (deal.firstSoldOutAt; as soldOut) {
+                <p>
+                  First sell-out
+                  <time [attr.datetime]="soldOut">{{ soldOut | date: 'medium' }}</time> ·
+                  {{ deal.minutesToFirstSellOut | number: '1.0-1' }} minutes after go-live
+                </p>
+              } @else {
+                <p>First sell-out N/A</p>
+              }
+            }
+          </section>
+        </div>
+        <div class="analytics-grid">
+          <app-analytics-trend
+            title="Reservation trend"
+            field="reservations"
+            [points]="report.trends"
+          />
+          <app-analytics-trend
+            title="Revenue trend"
+            field="revenue"
+            [points]="report.trends"
+            [currency]="report.trendCurrency"
+          />
+        </div>
+        <div class="analytics-grid breakdown-grid">
+          <section class="panel detail-panel">
+            <h2>Reservation status</h2>
+            <dl class="breakdown">
+              @for (item of reservationStatuses; track item.status) {
+                <div>
+                  <dt>{{ item.label }}</dt>
+                  <dd>{{ count(report.reservationStatuses, item.status) | number }}</dd>
+                </div>
+              }
+            </dl>
+          </section>
+          <section class="panel detail-panel">
+            <h2>Payment outcomes</h2>
+            <dl class="breakdown">
+              <div>
+                <dt>Approved</dt>
+                <dd>{{ report.payments.approved | number }}</dd>
+              </div>
+              <div>
+                <dt>Declined</dt>
+                <dd>{{ report.payments.declined | number }}</dd>
+              </div>
+              <div>
+                <dt>Pending now</dt>
+                <dd>{{ report.payments.pending | number }}</dd>
+              </div>
+            </dl>
+          </section>
+          @if (!dealId()) {
+            <section class="panel detail-panel">
+              <h2>Deal lifecycle now</h2>
+              <dl class="breakdown">
+                @for (status of dealStatuses; track status) {
+                  <div>
+                    <dt>{{ dealStatusLabel(status) }}</dt>
+                    <dd>{{ count(report.dealStatuses, status) | number }}</dd>
+                  </div>
+                }
+              </dl>
+            </section>
+          }
+        </div>
+        @if (!dealId()) {
+          <section class="panel detail-panel">
+            <h2>Top deals by confirmed orders</h2>
+            @if (report.topDeals.length) {
+              <div
+                class="table-region"
+                role="region"
+                aria-label="Scrollable top deals"
+                tabindex="0"
+              >
+                <table aria-label="Top deals by confirmed orders">
+                  <thead>
+                    <tr>
+                      <th scope="col">Deal</th>
+                      <th scope="col">Orders</th>
+                      <th scope="col">Revenue by currency</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (item of report.topDeals; track item.dealId) {
+                      <tr>
+                        <th scope="row">
+                          <a [routerLink]="['/staff/deals', item.dealId, 'analytics']">{{
+                            item.dealTitle
+                          }}</a>
+                        </th>
+                        <td>{{ item.confirmedOrders | number }}</td>
+                        <td>
+                          @for (sale of item.revenueByCurrency; track sale.currency) {
+                            <div>{{ currency(sale.revenue, sale.currency) }}</div>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p>No confirmed orders to rank.</p>
+            }
+          </section>
+        }
+      }
+    }
+  </div>
+</section>

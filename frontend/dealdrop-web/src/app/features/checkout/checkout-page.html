@@ -1,0 +1,158 @@
+<section class="deal-page" [attr.aria-busy]="loading() || request().submitting || null">
+  <header>
+    <div>
+      <h1>Checkout</h1>
+      <p>All payments on DealDrop are simulated.</p>
+    </div>
+    @if (checkout(); as current) {
+      <a mat-button [routerLink]="['/my-reservations', current.reservation.id]"
+        >Reservation details</a
+      >
+    }
+  </header>
+  @if (loading() && !checkout()) {
+    <mat-spinner diameter="30" aria-label="Loading checkout" />
+  }
+  @if (error()) {
+    <div class="notice" role="alert">
+      <p>{{ error() }}</p>
+      @if (!user()) {
+        <a
+          mat-button
+          routerLink="/login"
+          [queryParams]="{ returnUrl: '/checkout/' + reservationId() }"
+        >
+          Log in
+        </a>
+      } @else {
+        <button mat-stroked-button type="button" (click)="refresh()">Refresh status</button>
+      }
+    </div>
+  }
+  @if (user() && checkout(); as current) {
+    @let reservation = current.reservation;
+    <div class="checkout-grid">
+      <article class="panel checkout-panel">
+        <header>
+          <h2>{{ reservation.dealTitle ?? product()?.title ?? 'Reserved deal' }}</h2>
+          <app-reservation-status [status]="reservation.status" />
+        </header>
+        @if (product(); as deal) {
+          <app-deal-image [source]="deal.imageUrl" [title]="deal.title" />
+          <p>{{ deal.description }}</p>
+        }
+        <dl class="facts">
+          <div>
+            <dt>Quantity</dt>
+            <dd>{{ reservation.quantity }}</dd>
+          </div>
+          <div>
+            <dt>Reserved unit price</dt>
+            <dd>{{ reservation.unitPrice | currency: reservation.currency }}</dd>
+          </div>
+          <div>
+            <dt>Total payable</dt>
+            <dd class="checkout-total">
+              {{
+                current.payment?.amount ?? reservation.quantity * reservation.unitPrice
+                  | currency: reservation.currency
+              }}
+            </dd>
+          </div>
+          @if (product(); as deal) {
+            <div>
+              <dt>Deal stock now</dt>
+              <dd>{{ deal.availableStock }} available</dd>
+            </div>
+          }
+        </dl>
+        @if (reservation.status === 'Held') {
+          <p class="hold-clock">{{ countdown(reservation, clock.now()) }}</p>
+        }
+      </article>
+      <article class="panel checkout-panel">
+        @if (reservation.status === 'Confirmed' && current.payment?.status === 'Approved') {
+          <h2>Payment approved</h2>
+          <p role="status">Your order is confirmed.</p>
+          @if (order(); as confirmedOrder) {
+            <a mat-flat-button [routerLink]="['/my-orders', confirmedOrder.id]">View order</a>
+          } @else {
+            <a mat-stroked-button routerLink="/my-orders">My orders</a>
+          }
+        } @else if (request().submitting || pending()) {
+          <h2>{{ request().submitting ? 'Submitting payment' : 'Payment pending' }}</h2>
+          <p role="status">DealDrop is checking this payment. Your reserved units remain held.</p>
+          @if (!error()) {
+            <mat-spinner diameter="26" aria-label="Checking payment status" />
+          }
+          <button
+            mat-stroked-button
+            type="button"
+            (click)="refresh()"
+            [disabled]="loading() || request().submitting"
+          >
+            Refresh status
+          </button>
+        } @else {
+          <h2>Simulated payment</h2>
+          @if (request().error; as message) {
+            <p role="alert" class="error">{{ message }}</p>
+          } @else if (current.payment?.status === 'Declined') {
+            <p role="alert" class="error">The last test payment was declined.</p>
+          }
+          @if (eligible() && request().intent) {
+            <p>Review the current status before resending the original payment request.</p>
+            <div class="actions">
+              <button
+                mat-flat-button
+                type="button"
+                (click)="submit(true)"
+                [disabled]="request().conflict ?? false"
+              >
+                Retry same payment
+              </button>
+              <button mat-stroked-button type="button" (click)="refresh()">Refresh status</button>
+            </div>
+          } @else if (eligible()) {
+            <p>Use a test card to simulate a payment.</p>
+            <form class="checkout-panel" (submit)="$event.preventDefault(); submit()" novalidate>
+              <mat-form-field appearance="outline">
+                <mat-label>Test card number</mat-label>
+                <input
+                  matInput
+                  [formControl]="cardNumber"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  maxlength="23"
+                  spellcheck="false"
+                  (input)="cardError.set('')"
+                  [attr.aria-invalid]="cardError() ? 'true' : null"
+                  [attr.aria-describedby]="cardError() ? 'checkout-card-error' : null"
+                />
+              </mat-form-field>
+              @if (cardError()) {
+                <p id="checkout-card-error" class="error" role="alert">{{ cardError() }}</p>
+              }
+              <div class="actions" role="group" aria-label="Test card shortcuts">
+                @for (card of testCards; track card.scenario) {
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    (click)="cardNumber.setValue(card.number); cardError.set('')"
+                  >
+                    {{ card.label }}
+                  </button>
+                }
+              </div>
+              <button mat-flat-button type="submit">Submit test payment</button>
+            </form>
+          } @else if (loading()) {
+            <p role="status">Checking reservation and payment status.</p>
+          } @else {
+            <p>This reservation is currently ineligible for checkout.</p>
+          }
+        }
+      </article>
+    </div>
+  }
+</section>

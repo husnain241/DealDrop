@@ -1,0 +1,106 @@
+<section class="deal-page" aria-labelledby="reconciliation-title">
+  <nav class="actions" aria-label="Inventory reconciliation navigation">
+    <a mat-button [routerLink]="['/staff/deals', id()]">Back to deal</a>
+    <a mat-button [routerLink]="['/staff/deals', id(), 'ledger']">Stock ledger</a>
+  </nav>
+  <header>
+    <div>
+      <h1 id="reconciliation-title">Inventory reconciliation</h1>
+      @if (result(); as report) {
+        <p>{{ report.dealTitle }}</p>
+      }
+    </div>
+    <button mat-flat-button type="button" (click)="refresh()" [disabled]="loading()">
+      Run reconciliation
+    </button>
+  </header>
+  <div class="reconciliation-body" [attr.aria-busy]="loading()">
+    @if (loading()) {
+      <div class="loading">
+        <mat-spinner diameter="26" aria-label="Checking inventory" />
+        <p>Checking inventory…</p>
+      </div>
+    } @else if (error()) {
+      <div class="notice" role="alert">
+        <h2>Reconciliation unavailable</h2>
+        <p>{{ error() }}</p>
+      </div>
+    } @else if (result(); as report) {
+      <section class="panel results" aria-label="Reconciliation result">
+        <p role="status">
+          <app-status-badge [tone]="report.isConsistent ? 'success' : 'danger'">
+            {{ report.isConsistent ? 'Inventory consistent' : 'Discrepancies detected' }}
+          </app-status-badge>
+        </p>
+        <p>
+          Last reconciled
+          <time [attr.datetime]="report.reconciledAt">{{
+            report.reconciledAt | date: 'medium'
+          }}</time>
+        </p>
+        @if (report.discrepancies.length) {
+          <ul>
+            @for (discrepancy of report.discrepancies; track discrepancy) {
+              <li>{{ discrepancy }}</li>
+            }
+          </ul>
+        }
+      </section>
+
+      <section class="panel results" aria-labelledby="stock-comparison">
+        <h2 id="stock-comparison">Stock comparison</h2>
+        <p>Expected stock is the sum of ledger movements. Difference is actual minus expected.</p>
+        <div
+          class="table-region"
+          role="region"
+          aria-label="Scrollable stock comparison"
+          tabindex="0"
+        >
+          <table aria-labelledby="stock-comparison">
+            <thead>
+              <tr>
+                <th scope="col">Stock</th>
+                <th scope="col">Actual</th>
+                <th scope="col">Expected</th>
+                <th scope="col">Difference</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (balance of balances; track balance.key) {
+                <tr>
+                  <th scope="row">{{ balance.label }}</th>
+                  <td>{{ format(report.actual?.[balance.key]) }}</td>
+                  <td>{{ format(report.expected[balance.key]) }}</td>
+                  <td [class.error]="report.differences && report.differences[balance.key] !== '0'">
+                    {{ format(report.differences?.[balance.key], true) }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel results" aria-labelledby="checks">
+        <h2 id="checks">Inventory checks</h2>
+        <ul class="checks">
+          @for (check of checks; track check.key) {
+            @let passed = report.invariants[check.key];
+            <li>
+              <span>{{ check.label }}</span>
+              <app-status-badge
+                [tone]="passed === null ? 'neutral' : passed ? 'success' : 'danger'"
+              >
+                {{ passed === null ? 'Unavailable' : passed ? 'Passed' : 'Failed' }}
+              </app-status-badge>
+            </li>
+          }
+        </ul>
+        <p>
+          Reservations account for {{ format(report.reservationTotals.heldStock) }} held units and
+          {{ format(report.reservationTotals.soldStock) }} sold units.
+        </p>
+      </section>
+    }
+  </div>
+</section>

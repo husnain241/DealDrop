@@ -1,0 +1,95 @@
+﻿<section class="deal-page" [attr.aria-busy]="loading()">
+  <header>
+    <div>
+      <h1>User management</h1>
+      <p>Review accounts and manage staff access.</p>
+    </div>
+    <a mat-flat-button routerLink="create">Create staff account</a>
+  </header>
+  <div class="filters panel">
+    <label>
+      Search names and emails on this page
+      <input #term type="search" [value]="search()" (input)="search.set(term.value)" />
+    </label>
+    <label>
+      Role
+      <select #role [value]="query().role ?? ''" (change)="setRole(role.value)">
+        <option value="">All roles</option>
+        @for (option of roles; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      Account status
+      <select #status (change)="setStatus(status.value)">
+        <option value="">All statuses</option>
+        <option value="active">Active</option>
+        <option value="inactive">Deactivated</option>
+      </select>
+    </label>
+  </div>
+  @if (loading()) {
+    <mat-spinner diameter="30" aria-label="Loading users" />
+  } @else if (error()) {
+    <div class="notice" role="alert">
+      <p>{{ error() }}</p>
+      <button mat-stroked-button type="button" (click)="refresh()">Try again</button>
+    </div>
+  } @else if (result(); as page) {
+    @if (users().length) {
+      <div class="table-region" role="region" aria-label="Scrollable account list" tabindex="0">
+        <table aria-label="User accounts">
+          <thead>
+            <tr>
+              <th scope="col">Full name</th>
+              <th scope="col">Email</th>
+              <th scope="col">Role</th>
+              <th scope="col">Status</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (account of users(); track account.id) {
+              <tr>
+                <th scope="row">{{ account.fullName }}</th>
+                <td>{{ account.email }}</td>
+                <td><app-user-role [role]="account.role" /></td>
+                <td><app-user-status [active]="account.isActive" /></td>
+                <td>
+                  <a
+                    mat-button
+                    [routerLink]="[account.id]"
+                    [attr.aria-label]="'Manage ' + account.fullName"
+                    >Manage</a
+                  >
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="notice" role="status">
+        <h2>No matching users</h2>
+        <p>
+          {{
+            search().trim()
+              ? 'Try a different search or page.'
+              : 'Try changing the filters or page.'
+          }}
+        </p>
+      </div>
+    }
+    @if (page.totalCount) {
+      <mat-paginator
+        [length]="page.totalCount"
+        [pageIndex]="page.page - 1"
+        [pageSize]="page.pageSize"
+        [pageSizeOptions]="[20, 40, 80]"
+        (page)="changePage($event)"
+        aria-label="User accounts pagination"
+      />
+    }
+  }
+</section>

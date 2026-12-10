@@ -1,0 +1,56 @@
+@use '../../../design-tokens' as design;
+
+.checkout-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.checkout-panel {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+
+.checkout-panel form,
+.checkout-panel mat-form-field,
+.checkout-panel .facts {
+  width: 100%;
+}
+
+.checkout-panel app-deal-image {
+  width: 100%;
+  max-width: 24rem;
+  border: 1px solid var(--dd-border);
+  border-radius: var(--dd-radius);
+}
+
+.checkout-total,
+.hold-clock {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: design.$navigation) {
+  .checkout-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.checkout-panel header {
+  width: 100%;
+}
+.checkout-total {
+  font-size: 1.35rem;
+}
+.hold-clock {
+  color: var(--dd-gold);
+}
+.checkout-grid article:last-child {
+  border-block-start: 2px solid var(--dd-brand);
+}
+.order-heading {
+  align-items: center;
+}
