@@ -57,6 +57,7 @@ services:
       ASPNETCORE_HTTP_PORTS: "8080"
       ReverseProxy__KnownProxy: ${FRONTEND_PROXY_IP:-10.210.52.2}
       DataProtection__KeyPath: /var/lib/dealdrop/data-protection
+      Waitlist__OfferDurationSeconds: ${WAITLIST_OFFER_DURATION_SECONDS:-300}
       Redis__Endpoint: redis:6379
       Redis__PasswordFile: /run/secrets/redis_password
     secrets: [redis_password]
@@ -85,6 +86,9 @@ services:
       DealLifecycle__BatchSize: ${DEAL_LIFECYCLE_BATCH_SIZE:-100}
       ReservationExpiration__PollSeconds: ${RESERVATION_EXPIRATION_POLL_SECONDS:-5}
       ReservationExpiration__BatchSize: ${RESERVATION_EXPIRATION_BATCH_SIZE:-100}
+      Waitlist__OfferDurationSeconds: ${WAITLIST_OFFER_DURATION_SECONDS:-300}
+      Waitlist__PollSeconds: ${WAITLIST_POLL_SECONDS:-5}
+      Waitlist__BatchSize: ${WAITLIST_BATCH_SIZE:-100}
       Redis__Endpoint: redis:6379
       Redis__PasswordFile: /run/secrets/redis_password
     secrets: [redis_password]
