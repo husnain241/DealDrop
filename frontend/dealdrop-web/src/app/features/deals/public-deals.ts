@@ -23,6 +23,8 @@ import { countdownLabel, discount, refreshDelay } from './deal-rules';
 import { DealStatus } from './deal-status';
 import { CatalogSkeleton } from '../../shared/catalog-skeleton';
 import { ReservePanel } from '../reservations/reserve-panel';
+import { BrowseWaitlist } from '../waitlist/browse-waitlist';
+import { WaitlistAction } from '../waitlist/waitlist-action';
 
 interface BrowseRequest {
   id: string | null;
@@ -48,7 +50,9 @@ interface BrowseView {
     DealImage,
     DealStatus,
     ReservePanel,
+    WaitlistAction,
   ],
+  providers: [BrowseWaitlist],
   templateUrl: './public-deals.html',
   styleUrls: ['./deal-ui.scss', './public-deals.scss'],
 })
@@ -140,10 +144,11 @@ export class PublicDeals {
             return { deals: [data], total: 1, serverTime };
           }),
         )
-      : this.api.listPublic(request.page, request.pageSize).pipe(
+      : this.api.listPublic(request.page, request.pageSize, true).pipe(
           map(({ data, serverTime }) => ({
             deals: data.items.filter(
-              (deal) => deal.status === 'Scheduled' || deal.status === 'Live',
+              (deal) =>
+                deal.status === 'Scheduled' || deal.status === 'Live' || deal.status === 'SoldOut',
             ),
             total: data.totalCount,
             serverTime,

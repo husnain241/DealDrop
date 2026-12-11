@@ -118,10 +118,12 @@
           !report.totalReservations &&
           !report.confirmedOrders &&
           !report.payments.approved &&
-          !report.payments.declined
+          !report.payments.declined &&
+          !report.waitlist.totalEntries &&
+          !report.waitlist.offersIssued
         ) {
           <p class="notice" role="status">
-            No reservation, order or completed payment activity in this date range.
+            No waitlist, reservation, order or completed payment activity in this date range.
           </p>
         }
         <dl class="kpis" aria-label="Analytics summary">
@@ -259,6 +261,38 @@
                 <dd>{{ report.payments.pending | number }}</dd>
               </div>
             </dl>
+          </section>
+          <section class="panel detail-panel">
+            <h2>Waitlist</h2>
+            <dl class="breakdown">
+              <div>
+                <dt>Entries joined</dt>
+                <dd>{{ report.waitlist.totalEntries | number }}</dd>
+              </div>
+              <div>
+                <dt>Offers issued</dt>
+                <dd>{{ report.waitlist.offersIssued | number }}</dd>
+              </div>
+              <div>
+                <dt>Offers claimed</dt>
+                <dd>{{ report.waitlist.offersClaimed | number }}</dd>
+              </div>
+              <div>
+                <dt>Offers expired</dt>
+                <dd>{{ report.waitlist.offersExpired | number }}</dd>
+              </div>
+              <div>
+                <dt>Offer claim conversion</dt>
+                <dd>
+                  {{
+                    report.offerClaimConversionRate === null
+                      ? 'N/A'
+                      : (report.offerClaimConversionRate | number: '1.0-2') + '%'
+                  }}
+                </dd>
+              </div>
+            </dl>
+            <p>Claim and expiry counts track offers issued in the selected dates.</p>
           </section>
           @if (!dealId()) {
             <section class="panel detail-panel">

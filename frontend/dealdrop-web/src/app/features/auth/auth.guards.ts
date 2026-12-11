@@ -47,7 +47,10 @@ export function loginDestination(router: Router, role: Role, returnUrl: string |
   if (section === 'account' || section === 'deals') return requested;
   if (
     role === 'Customer' &&
-    (section === 'my-reservations' || section === 'checkout' || section === 'my-orders')
+    (section === 'my-reservations' ||
+      section === 'checkout' ||
+      section === 'my-orders' ||
+      section === 'my-waitlist')
   )
     return requested;
   if (role !== 'Customer' && section === 'staff' && (page !== 'users' || role === 'Admin'))

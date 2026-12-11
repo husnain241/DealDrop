@@ -20,12 +20,14 @@ const report: AnalyticsReport = {
   reservationExpirationRate: 0,
   paymentFailureRate: 33.33,
   inventoryUtilization: 50,
+  offerClaimConversionRate: 25,
   dealStatuses: [{ status: 'Live', count: 1 }],
   reservationStatuses: [
     { status: 'Confirmed', count: 2 },
     { status: 'PaymentPending', count: 1 },
   ],
   payments: { approved: 2, declined: 1, pending: 1 },
+  waitlist: { totalEntries: 7, offersIssued: 4, offersClaimed: 1, offersExpired: 2 },
   inventory: { totalStock: 4, availableStock: 1, heldStock: 1, soldStock: 2 },
   revenueByCurrency: [
     { currency: 'EUR', revenue: '10.50', confirmedOrders: 1 },
@@ -101,6 +103,24 @@ describe('Analytics presentation', () => {
     expect(analytics).toHaveBeenCalledExactlyOnceWith(null, {});
     expect(page.textContent).toContain('66.67%');
     expect(page.textContent).toContain('USD');
+    const waitlist = [...page.querySelectorAll('section')].find(
+      (section) => section.querySelector('h2')?.textContent === 'Waitlist',
+    )!;
+    const waitlistCounts = [...waitlist.querySelectorAll('dt, dd')].map((item) =>
+      item.textContent.trim(),
+    );
+    expect(waitlistCounts).toEqual([
+      'Entries joined',
+      '7',
+      'Offers issued',
+      '4',
+      'Offers claimed',
+      '1',
+      'Offers expired',
+      '2',
+      'Offer claim conversion',
+      '25%',
+    ]);
     expect(page.querySelectorAll('app-analytics-trend details table tbody tr')).toHaveLength(4);
     expect(page.querySelector('a[href="/staff/deals/test-deal/analytics"]')?.textContent).toContain(
       'Canvas bag',

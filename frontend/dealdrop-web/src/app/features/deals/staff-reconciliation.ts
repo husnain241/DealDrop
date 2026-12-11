@@ -47,7 +47,7 @@ export class StaffReconciliation {
     { key: 'ledgerMatchesInventory', label: 'Ledger totals match actual inventory' },
     {
       key: 'heldMatchesReservations',
-      label: 'Held stock matches Held and Payment Pending reservations',
+      label: 'Held stock matches active reservations and outstanding waitlist offers',
     },
     { key: 'soldMatchesReservations', label: 'Sold stock matches Confirmed reservations' },
   ] satisfies { key: keyof InventoryReconciliation['invariants']; label: string }[];
