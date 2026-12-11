@@ -71,6 +71,18 @@ internal sealed partial class PostgresDealStore
             reservation_trend AS (
                 SELECT bucket, count(*) AS count FROM reservation_period GROUP BY bucket
             ),
+            waitlist_entries_period AS (
+                SELECT count(*) AS total_entries
+                FROM scoped_deals d JOIN public.waitlist_entries w ON w.deal_id = d.id CROSS JOIN bounds b
+                WHERE w.created_at >= b.starts_at AND w.created_at < b.ends_at
+            ),
+            waitlist_offers_period AS (
+                SELECT count(*) AS issued,
+                    count(*) FILTER (WHERE w.status = 'Claimed') AS claimed,
+                    count(*) FILTER (WHERE w.status = 'Expired') AS expired
+                FROM scoped_deals d JOIN public.waitlist_entries w ON w.deal_id = d.id CROSS JOIN bounds b
+                WHERE w.offered_at >= b.starts_at AND w.offered_at < b.ends_at
+            ),
             payments AS (
                 SELECT count(*) FILTER (WHERE p.status = 'Approved') AS approved,
                     count(*) FILTER (WHERE p.status = 'Declined') AS declined,
@@ -117,13 +129,18 @@ internal sealed partial class PostgresDealStore
                     AS series(bucket)
                 WHERE series.bucket < b.ends_at
             ),
-            ledger_history AS (
-                SELECT l.created_at, l.movement_type, l.total_delta, l.held_delta, l.sold_delta, l.available_delta,
-                    sum(l.available_delta) OVER (
-                        ORDER BY l.created_at, l.id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS available_after,
-                    count(*) OVER (PARTITION BY l.created_at) AS simultaneous
+            ledger_steps AS (
+                SELECT l.created_at, sum(l.total_delta) AS total_delta, sum(l.held_delta) AS held_delta,
+                    sum(l.sold_delta) AS sold_delta, sum(l.available_delta) AS available_delta,
+                    count(*) FILTER (WHERE l.movement_type = 'InitialStock') AS initial_movements,
+                    count(*) FILTER (WHERE l.waitlist_entry_id IS NULL) AS ordinary_movements
                 FROM selected_deal d JOIN public.stock_ledger l ON l.deal_id = d.id
                 WHERE d.status IN ('Live', 'SoldOut', 'Ended')
+                GROUP BY l.created_at
+            ),
+            ledger_history AS (
+                SELECT l.*, sum(l.available_delta) OVER (ORDER BY l.created_at) AS available_after
+                FROM ledger_steps l
             ),
             first_sell_out AS (
                 SELECT min(l.created_at) FILTER (
@@ -132,10 +149,10 @@ internal sealed partial class PostgresDealStore
                 ) AS occurred_at
                 FROM selected_deal d CROSS JOIN bounds b CROSS JOIN ledger_history l
                 GROUP BY d.go_live_at, d.end_at, d.total_stock, d.available_stock, d.held_stock, d.sold_stock, b.observed_at
-                HAVING count(*) FILTER (WHERE l.movement_type = 'InitialStock') = 1
-                    AND min(l.created_at) FILTER (WHERE l.movement_type = 'InitialStock') = min(l.created_at)
+                HAVING sum(l.initial_movements) = 1
+                    AND min(l.created_at) FILTER (WHERE l.initial_movements = 1) = min(l.created_at)
                     AND min(l.created_at) <= d.go_live_at AND max(l.created_at) <= b.observed_at
-                    AND max(l.simultaneous) = 1 AND min(l.available_after) >= 0
+                    AND max(l.ordinary_movements) <= 1 AND min(l.available_after) >= 0
                     AND sum(l.total_delta) = d.total_stock AND sum(l.available_delta) = d.available_stock
                     AND sum(l.held_delta) = d.held_stock AND sum(l.sold_delta) = d.sold_stock
             )
@@ -150,6 +167,9 @@ internal sealed partial class PostgresDealStore
                 'inventory', (SELECT jsonb_build_object('totalStock', total, 'availableStock', available,
                     'heldStock', held, 'soldStock', sold) FROM inventory),
                 'payments', (SELECT to_jsonb(p) FROM payments p),
+                'waitlist', (SELECT jsonb_build_object('totalEntries', e.total_entries, 'offersIssued', o.issued,
+                    'offersClaimed', o.claimed, 'offersExpired', o.expired)
+                    FROM waitlist_entries_period e CROSS JOIN waitlist_offers_period o),
                 'revenueByCurrency', coalesce((SELECT jsonb_agg(jsonb_build_object('currency', currency,
                     'confirmedOrders', orders, 'revenue', amount::text) ORDER BY currency) FROM revenue), '[]'),
                 'trendCurrency', t.currency,

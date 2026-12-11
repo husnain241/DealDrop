@@ -1,6 +1,7 @@
 using DealDrop.Application.Deals;
 using DealDrop.Domain.Inventory;
 using DealDrop.Domain.Reservations;
+using DealDrop.Domain.Waitlist;
 using Microsoft.EntityFrameworkCore;
 
 namespace DealDrop.Infrastructure.Deals;
@@ -66,6 +67,8 @@ internal sealed partial class PostgresDealStore
                 InitialEntries = (long?)ledger.InitialEntries ?? 0L,
                 ReservationHeld = (long?)reservations.Held ?? 0L,
                 ReservationSold = (long?)reservations.Sold ?? 0L,
+                OutstandingOffers = database.WaitlistEntries.LongCount(entry => entry.DealId == deal.Id &&
+                    entry.Status == WaitlistStatus.Offered),
                 ObservedAt = observedAt
             }).SingleOrDefaultAsync(cancellationToken) ?? throw DealException.Missing();
 
@@ -75,6 +78,6 @@ internal sealed partial class PostgresDealStore
         return new InventoryReconciliationSnapshot(result.Id, result.Title, actual,
             new StockBalances(result.ExpectedTotal, result.ExpectedAvailable, result.ExpectedHeld, result.ExpectedSold),
             result.InitialEntries, new ReservationStockTotals(result.ReservationHeld, result.ReservationSold),
-            result.ObservedAt);
+            result.ObservedAt) { OutstandingOfferStock = result.OutstandingOffers };
     }
 }

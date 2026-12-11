@@ -4,12 +4,14 @@ using DealDrop.Application.Deals;
 using DealDrop.Domain.Deals;
 using DealDrop.Domain.Inventory;
 using DealDrop.Infrastructure.Persistence;
+using DealDrop.Infrastructure.Waitlist;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace DealDrop.Infrastructure.Deals;
 
-internal sealed partial class PostgresDealStore(DealDropDbContext database, ILogger<PostgresDealStore> logger)
+internal sealed partial class PostgresDealStore(DealDropDbContext database, ILogger<PostgresDealStore> logger,
+    WaitlistAllocation waitlist)
     : IDealStore, IDealLifecycleProcessor, IAnalyticsStore
 {
     public async Task<DealPage<DealSnapshot>> ListAsync(DealPaging paging, DealActor? actor,
@@ -19,7 +21,7 @@ internal sealed partial class PostgresDealStore(DealDropDbContext database, ILog
         var deals = VisibleDeals(actor, now);
         var query = from deal in deals
                     join inventory in database.DealInventories.AsNoTracking() on deal.Id equals inventory.DealId
-                    where actor != null || inventory.AvailableStock > 0 ||
+                    where actor != null || paging.IncludeSoldOut || inventory.AvailableStock > 0 ||
                         (deal.Status == DealStatus.Scheduled && deal.GoLiveAt > now)
                     select new { Deal = deal, Inventory = inventory };
 
@@ -70,7 +72,8 @@ internal sealed partial class PostgresDealStore(DealDropDbContext database, ILog
         return new LedgerPageDto(rows.Select(row => new LedgerEntryDto(row.Entry.Id, row.Entry.DealId,
             row.Entry.ReservationId, row.Entry.ActorUserId, row.Entry.ActorType.ToString(), row.Entry.MovementType.ToString(),
             row.Entry.TotalDelta, row.Entry.AvailableDelta, row.Entry.HeldDelta, row.Entry.SoldDelta, row.Entry.Reason,
-            row.Entry.CreatedAt) { ActorName = row.ActorName, ActorRole = row.ActorRole }).ToArray(),
+            row.Entry.CreatedAt) { ActorName = row.ActorName, ActorRole = row.ActorRole,
+                WaitlistEntryId = row.Entry.WaitlistEntryId }).ToArray(),
             paging.Page, paging.PageSize, count, deal.Title, deal.Inventory);
     }
 
@@ -127,6 +130,8 @@ internal sealed partial class PostgresDealStore(DealDropDbContext database, ILog
             if (change(snapshot) is { } entry)
             {
                 database.StockLedgerEntries.Add(entry);
+                if (entry.AvailableDelta > 0)
+                    await waitlist.AfterReleaseAsync(deal, inventory, cancellationToken);
             }
 
             return snapshot;

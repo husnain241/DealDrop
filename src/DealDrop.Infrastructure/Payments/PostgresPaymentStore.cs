@@ -9,6 +9,7 @@ using DealDrop.Domain.Payments;
 using DealDrop.Domain.Reservations;
 using DealDrop.Infrastructure.Persistence;
 using DealDrop.Infrastructure.Persistence.Models;
+using DealDrop.Infrastructure.Waitlist;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -16,7 +17,7 @@ using Microsoft.Extensions.Options;
 namespace DealDrop.Infrastructure.Payments;
 
 internal sealed class PostgresPaymentStore(DealDropDbContext database, IOptions<PaymentOptions> options,
-    ILogger<PostgresPaymentStore> logger) : IPaymentStore
+    ILogger<PostgresPaymentStore> logger, WaitlistAllocation waitlist) : IPaymentStore
 {
     private const string Operation = "Pay";
 
@@ -124,6 +125,7 @@ internal sealed class PostgresPaymentStore(DealDropDbContext database, IOptions<
                 database.AppendReservationMovement(deal, inventory, reservation, ReservationStatus.PaymentPending,
                     StockMovementType.Expire, inventory.Release(reservation.Quantity, now), null,
                     "Payment declined after the hold expired", now);
+                await waitlist.AfterReleaseAsync(deal, inventory, cancellationToken);
             }
             else
             {

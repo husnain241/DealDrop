@@ -1,15 +1,18 @@
 using System.Text.Json;
 using DealDrop.Application.Accounts;
 using DealDrop.Application.Reservations;
+using DealDrop.Domain.Deals;
 using DealDrop.Domain.Inventory;
 using DealDrop.Domain.Reservations;
 using DealDrop.Infrastructure.Persistence;
+using DealDrop.Infrastructure.Waitlist;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace DealDrop.Infrastructure.Reservations;
 
-internal sealed class PostgresReservationStore(DealDropDbContext database, ILogger<PostgresReservationStore> logger)
+internal sealed class PostgresReservationStore(DealDropDbContext database, ILogger<PostgresReservationStore> logger,
+    WaitlistAllocation waitlist)
     : IReservationStore, IReservationExpiration
 {
     private const string ReserveOperation = "Reserve";
@@ -39,12 +42,12 @@ internal sealed class PostgresReservationStore(DealDropDbContext database, ILogg
 
             var deal = await database.LockDealAsync(dealId, skipLocked: false, cancellationToken)
                 ?? throw ReservationException.Missing();
-            var now = await database.RequireCustomerAsync(actor, cancellationToken);
+            var observedAt = await database.RequireCustomerAsync(actor, cancellationToken);
             var inventory = await database.ReadInventoryAsync(dealId, cancellationToken);
-            var allocated = await database.Reservations.Where(item => item.DealId == dealId &&
-                item.CustomerId == userId && (item.Status == ReservationStatus.Held ||
-                item.Status == ReservationStatus.PaymentPending || item.Status == ReservationStatus.Confirmed))
-                .SumAsync(item => (long)item.Quantity, cancellationToken);
+            if (deal.StatusAt(inventory.AvailableStock, observedAt) is DealStatus.Live or DealStatus.SoldOut)
+                await waitlist.AssignBeforeReserveAsync(deal, inventory, cancellationToken);
+            var allocated = await waitlist.CustomerAllocationAsync(dealId, userId, cancellationToken);
+            var now = await database.RequireCustomerAsync(actor, cancellationToken);
 
             var reservation = ReservationService.CreateHold(Guid.NewGuid(), deal, inventory, userId, quantity, allocated, now);
             database.Reservations.Add(reservation);
@@ -79,6 +82,7 @@ internal sealed class PostgresReservationStore(DealDropDbContext database, ILogg
             var inventory = await database.ReadInventoryAsync(dealId, cancellationToken);
             database.AppendReservationMovement(deal, inventory, reservation, ReservationStatus.Held, StockMovementType.Cancel,
                 inventory.Release(reservation.Quantity, now), customerId, "Customer cancelled the hold", now);
+            await waitlist.AfterReleaseAsync(deal, inventory, cancellationToken);
             return ReservationDto.From(reservation) with { DealTitle = deal.Title };
         }, cancellationToken);
 
@@ -119,6 +123,7 @@ internal sealed class PostgresReservationStore(DealDropDbContext database, ILogg
                 reservation.Expire(now);
                 database.AppendReservationMovement(deal, inventory, reservation, ReservationStatus.Held, StockMovementType.Expire,
                     inventory.Release(reservation.Quantity, now), null, "Reservation hold expired", now);
+                await waitlist.AfterReleaseAsync(deal, inventory, cancellationToken);
                 return true;
             }, cancellationToken);
 

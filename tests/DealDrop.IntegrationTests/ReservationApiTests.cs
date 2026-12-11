@@ -471,13 +471,14 @@ public sealed partial class ReservationApiTests(PostgreSqlFixture postgres) : IC
     }
 
     private async Task<Guid> DealAsync(Guid owner, int stock, int customerLimit = 2, int startMinutes = -5,
-        int endMinutes = 30, bool draft = false)
+        int endMinutes = 30, bool draft = false, int holdDurationSeconds = 300)
     {
         var now = await NowAsync();
         var start = now.AddMinutes(startMinutes);
         var createdAt = start.AddMinutes(-1);
         var deal = Deal.Create(Guid.NewGuid(), owner, "Test deal", "Reservation fixture",
-            "https://example.test/item.png", 20m, 15m, "USD", start, now.AddMinutes(endMinutes), customerLimit, 300, createdAt);
+            "https://example.test/item.png", 20m, 15m, "USD", start, now.AddMinutes(endMinutes), customerLimit,
+            holdDurationSeconds, createdAt);
         if (!draft)
         {
             deal.Schedule(createdAt);
