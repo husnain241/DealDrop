@@ -15,7 +15,7 @@ DealDrop is a single-company flash-deal reservation platform. Staff schedule lim
 
 ## Development status
 
-The backend includes API, Worker and PaymentMock hosts, a domain model, and PostgreSQL persistence with separate initial migrations. It supports reservation payments, orders and payment reconciliation. Angular provides authentication, public deal browsing, reservation management, simulated checkout and order history, and staff deal and reservation management. Docker Compose brings up the application hosts and supporting services for local development.
+The backend includes API, Worker and PaymentMock hosts with separate PostgreSQL migration histories. It supports reservations, payments, orders, payment reconciliation and exclusive FIFO waitlist offers. Angular provides public deal browsing, customer reservations and waitlists, checkout and order history, and staff deal management, reconciliation and analytics. Docker Compose brings up the application hosts and supporting services for local development.
 
 ## Run the development stack
 
@@ -65,7 +65,7 @@ Angular reloads frontend edits during Hybrid development. After adding API route
 
 In the staff area, open a deal or its stock ledger and select **Reconcile inventory**. Admins can reconcile any deal. Deal Managers can reconcile their own deals. **Run reconciliation** refreshes the read-only report. If a discrepancy appears, record the deal and report timestamp, review the ledger and reservation history, and check the API log for the failed checks. [Reconciliation API and result fields](docs/api-design.md#inventory-reconciliation)
 
-Open the staff **Dashboard** for analytics, or select **Deal analytics** on a deal. The calendar includes both displayed dates in UTC. Inventory, deal status, and pending payments describe current state, while the date range filters activity metrics. [Analytics metric definitions](docs/business-rules.md#staff-analytics)
+Open the staff **Dashboard** for analytics, or select **Deal analytics** on a deal. The calendar includes both displayed dates in UTC. Inventory, deal status, and pending payments describe current state, while the date range filters activity metrics. Waitlist claim conversion measures the share of offers issued during the selected dates that led to a reservation. [Analytics metric definitions](docs/business-rules.md#staff-analytics)
 
 ### Mock payments
 
@@ -73,7 +73,7 @@ Before testing payments, set `PAYMENT_MOCK_SERVICE_KEY` in the Git-ignored `.env
 
 ### Worker recovery
 
-The three jobs poll independently. Configure lifecycle and expiration with the `DEAL_LIFECYCLE_*` and `RESERVATION_EXPIRATION_*` settings in `.env.example`. The `PAYMENT_RECONCILIATION_*` settings control reconciliation. After a restart, overdue work is rediscovered from PostgreSQL. Pending payment attempts wait for their persisted next reconciliation time.
+The four jobs poll independently. Configure lifecycle and expiration with the `DEAL_LIFECYCLE_*` and `RESERVATION_EXPIRATION_*` settings in `.env.example`. The `PAYMENT_RECONCILIATION_*` settings control payment reconciliation. The `WAITLIST_*` settings configure exclusive offer duration, poll interval and batch size. After a restart, overdue work is rediscovered from PostgreSQL. Pending payment attempts wait for their persisted next reconciliation time.
 
 For a stalled job, check `.tmp/dealdrop-dev/worker.log` and `worker.error.log` in hybrid mode or run `docker compose logs --tail 100 worker`. Look for the job name, retry delay, recovery batch, and any overdue payment ID. Check PostgreSQL connectivity for poll failures and PaymentMock health and the shared key configuration for unresolved payments. The Worker health probe checks liveness. Use the logs to verify progress. The local stop script forcibly terminates processes. Compose allows a graceful stop.
 
@@ -166,6 +166,18 @@ Sign in as a Customer and open a live deal. Choose a quantity and select **Reser
 If a reservation response is interrupted, select **Retry reservation** to submit the same quantity with the original idempotency key. The pending request stays in memory while the tab stays open. After a full reload, check **My Reservations** before making a new request.
 
 Under **Staff → Reservations**, Admins can view all holds and Deal Managers can view reservations for their own deals. Both lists use the API's pagination. Staff reservation pages are read-only.
+
+## Test the waitlist in the browser
+
+Apply the DealDrop migration before starting the updated API and Worker. Use a test deal and separate browser profiles for the three Customer sessions and Admin so that they keep separate session cookies.
+
+1. Start with one available unit on a published deal that will stay open during testing. As the first Customer, reserve that unit to sell out the deal.
+2. In two other Customer sessions, open the sold-out deal and select **Join waitlist** in order. Check **My waitlist** for the two positions.
+3. As the first Customer, cancel the hold. Check that the second Customer sees an offer indicator and a countdown in **My waitlist**, while the third remains queued. Try to reserve the unit in the first session and confirm the held offer remains exclusive.
+4. Use **Decline offer**, or wait for the Worker to expire the offer. Check that the third Customer receives it. Select **Claim offer** and confirm the checkout flow shows one held unit with the normal reservation duration.
+5. As Admin, open the deal's **Waitlist** and **Deal analytics** views. Compare the status history, issuance counts, and claim conversion. Run inventory reconciliation during the offer and after claim. In a Deal Manager session, verify access to that manager's own deal waitlist.
+
+The default offer window is 300 seconds. In local `.env`, set `WAITLIST_OFFER_DURATION_SECONDS` (1–3,600) to a shorter value for expiry testing through Compose or Hybrid. The Worker defaults to `WAITLIST_POLL_SECONDS=5` (1–300) and `WAITLIST_BATCH_SIZE=100` (1–1,000). Directly launched hosts use `Waitlist__OfferDurationSeconds`, `Waitlist__PollSeconds`, and `Waitlist__BatchSize`. Keep the offer duration consistent across API and Worker. [Waitlist API and replay behavior](docs/api-design.md#waitlist-management)
 
 ## Checkout and orders
 

@@ -1,0 +1,51 @@
+.entries {
+  display: grid;
+  gap: 0.85rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[aria-pressed='true'] {
+  background: var(--dd-elevated);
+  --mat-button-outlined-outline-color: var(--dd-brand);
+}
+
+.entry {
+  display: grid;
+  grid-template-columns: clamp(5rem, 17vw, 9rem) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(0.75rem, 3vw, 1.5rem);
+
+  app-deal-image {
+    --dd-image-padding: 0.4rem;
+    --dd-image-aspect: 1;
+    border-radius: var(--dd-radius);
+  }
+}
+
+.entry-details {
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+
+  h2 {
+    align-self: center;
+    overflow-wrap: anywhere;
+  }
+
+  h2 a {
+    color: inherit;
+    text-underline-offset: 0.2em;
+  }
+}
+
+@media (max-width: 30rem) {
+  .entry {
+    grid-template-columns: 1fr;
+
+    app-deal-image {
+      max-width: 8rem;
+    }
+  }
+}

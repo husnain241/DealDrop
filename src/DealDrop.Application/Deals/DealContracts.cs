@@ -38,6 +38,7 @@ public sealed record LedgerEntryDto(
 {
     public string? ActorName { get; init; }
     public string? ActorRole { get; init; }
+    public Guid? WaitlistEntryId { get; init; }
 }
 
 public sealed record LedgerPageDto(IReadOnlyList<LedgerEntryDto> Items, int Page, int PageSize, int TotalCount,
@@ -52,6 +53,7 @@ public sealed record DealPage<T>(IReadOnlyList<T> Items, int Page, int PageSize,
 public readonly record struct DealPaging(int Page, int PageSize)
 {
     public int Offset => (Page - 1) * PageSize;
+    public bool IncludeSoldOut { get; init; }
 
     internal static DealPaging Validate(int page, int pageSize)
     {

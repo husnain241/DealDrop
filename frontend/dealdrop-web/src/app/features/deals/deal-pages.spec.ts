@@ -61,7 +61,7 @@ describe('Deal pages', () => {
       ],
     });
     const harness = await RouterTestingHarness.create('/deals');
-    expect(listPublic).toHaveBeenCalledWith(1, 12);
+    expect(listPublic).toHaveBeenCalledWith(1, 12, true);
     const text = harness.routeNativeElement?.textContent;
     expect(text).toContain('Travel mug');
     expect(text).toContain('50% off');

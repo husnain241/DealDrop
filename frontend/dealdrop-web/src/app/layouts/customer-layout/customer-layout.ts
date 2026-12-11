@@ -2,10 +2,11 @@ import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AccountActions } from '../../features/auth/account-actions';
 import { AuthService } from '../../features/auth/auth.service';
+import { WaitlistNav } from '../../features/waitlist/waitlist-nav';
 
 @Component({
   selector: 'app-customer-layout',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, AccountActions],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, AccountActions, WaitlistNav],
   template: `
     <a class="skip-link" href="#main-content" (click)="$event.preventDefault(); mainContent.focus()"
       >Skip to content</a
@@ -21,6 +22,7 @@ import { AuthService } from '../../features/auth/auth.service';
               <a routerLink="/deals" routerLinkActive="active" ariaCurrentWhenActive="page"
                 >Deals</a
               >
+              <app-waitlist-nav />
               <a
                 routerLink="/my-reservations"
                 routerLinkActive="active"

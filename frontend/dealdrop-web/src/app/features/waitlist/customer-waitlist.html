@@ -1,0 +1,126 @@
+<section class="deal-page" [attr.aria-busy]="loading() || pending() !== null">
+  <header>
+    <div>
+      <h1>My waitlist</h1>
+      <p>Claim an available offer before its deadline to start a reservation.</p>
+    </div>
+    <button mat-stroked-button type="button" (click)="refresh()" [disabled]="loading()">
+      Refresh
+    </button>
+  </header>
+  <div class="actions" role="group" aria-label="Waitlist entries to display">
+    <button
+      mat-stroked-button
+      type="button"
+      [attr.aria-pressed]="activeOnly()"
+      (click)="changeFilter(true)"
+    >
+      Active entries
+    </button>
+    <button
+      mat-stroked-button
+      type="button"
+      [attr.aria-pressed]="!activeOnly()"
+      (click)="changeFilter(false)"
+    >
+      All entries
+    </button>
+  </div>
+  @if (notice()) {
+    <p role="status">{{ notice() }}</p>
+  }
+  @if (problem()) {
+    <p class="notice error" role="alert">{{ problem() }}</p>
+  }
+  @if (error()) {
+    <div class="notice" role="alert">
+      <p>{{ error() }}</p>
+      <button mat-stroked-button type="button" (click)="refresh()">Try again</button>
+    </div>
+  }
+  @if (loading()) {
+    <mat-spinner diameter="30" aria-label="Loading your waitlist" />
+  } @else if (result(); as page) {
+    @if (page.items.length) {
+      <ul class="entries">
+        @for (entry of page.items; track entry.id) {
+          <li class="panel entry">
+            <app-deal-image [source]="entry.imageUrl" [title]="entry.dealTitle" />
+            <div class="entry-details">
+              <header>
+                <h2>
+                  <a [routerLink]="['/deals', entry.dealId]">{{ entry.dealTitle }}</a>
+                </h2>
+                <app-status-badge [tone]="tones[entry.status]">{{ entry.status }}</app-status-badge>
+              </header>
+              @if (entry.status === 'Waiting' && entry.queuePosition; as position) {
+                <p>Queue position {{ position }}</p>
+              }
+              @if (entry.status === 'Offered') {
+                <p class="countdown">{{ countdown(entry, now()) }}</p>
+              }
+              @if (reason(entry.reason); as label) {
+                <p>{{ label }}</p>
+              }
+              <div class="actions">
+                @if (canClaim(entry, now())) {
+                  <button
+                    mat-flat-button
+                    type="button"
+                    [disabled]="pending() !== null"
+                    [attr.aria-label]="'Claim offer for ' + entry.dealTitle"
+                    (click)="act(entry, 'claim')"
+                  >
+                    Claim offer
+                  </button>
+                }
+                @if (entry.status === 'Waiting' || canClaim(entry, now())) {
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    [disabled]="pending() !== null"
+                    [attr.aria-label]="
+                      (entry.status === 'Offered' ? 'Decline offer for ' : 'Leave waitlist for ') +
+                      entry.dealTitle
+                    "
+                    (click)="act(entry, 'leave')"
+                  >
+                    {{ entry.status === 'Offered' ? 'Decline offer' : 'Leave waitlist' }}
+                  </button>
+                }
+                @if (entry.reservationId; as reservationId) {
+                  <a mat-stroked-button [routerLink]="['/my-reservations', reservationId]">
+                    View reservation
+                  </a>
+                }
+              </div>
+            </div>
+          </li>
+        }
+      </ul>
+    } @else {
+      <div class="notice">
+        <p>
+          {{
+            page.totalCount
+              ? 'No entries on this page.'
+              : activeOnly()
+                ? 'You have no active waitlist entries.'
+                : 'You have no waitlist entries yet.'
+          }}
+        </p>
+        <a mat-stroked-button routerLink="/deals">Browse deals</a>
+      </div>
+    }
+    @if (page.totalCount) {
+      <mat-paginator
+        [length]="page.totalCount"
+        [pageIndex]="page.page - 1"
+        [pageSize]="page.pageSize"
+        [pageSizeOptions]="[10, 20, 40]"
+        (page)="changePage($event)"
+        aria-label="Your waitlist pagination"
+      />
+    }
+  }
+</section>

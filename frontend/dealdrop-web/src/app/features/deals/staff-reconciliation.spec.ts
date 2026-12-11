@@ -16,6 +16,7 @@ const consistent: InventoryReconciliation = {
   expected: actual,
   differences: zero,
   reservationTotals: { heldStock: '2', soldStock: '2' },
+  outstandingOfferStock: '0',
   invariants: {
     inventoryPresent: true,
     totalBalances: true,
@@ -61,6 +62,7 @@ describe('Staff inventory reconciliation', () => {
     expect(page.querySelector('time')?.getAttribute('datetime')).toBe(consistent.reconciledAt);
     expect(page.querySelectorAll('tbody tr')).toHaveLength(4);
     expect(page.querySelectorAll('[data-tone="success"]')).toHaveLength(8);
+    expect(page.textContent).toContain('Outstanding waitlist offers account for 0 held units.');
     expect(Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href'))).toEqual(
       ['/staff/deals/deal-id', '/staff/deals/deal-id/ledger'],
     );

@@ -11,6 +11,7 @@ import { Account, AuthService, Role } from './features/auth/auth.service';
 import { DealApi } from './features/deals/deal-api';
 import { UsersApi } from './features/users/users-api';
 import { ReservationApi } from './features/reservations/reservation-api';
+import { WaitlistApi } from './features/waitlist/waitlist-api';
 
 describe('DealDrop routing and navigation', () => {
   const user = signal<Account | null>(null);
@@ -39,6 +40,17 @@ describe('DealDrop routing and navigation', () => {
         {
           provide: ReservationApi,
           useValue: { get: () => throwError(() => new Error('Unavailable')) },
+        },
+        {
+          provide: WaitlistApi,
+          useValue: {
+            activeOffers: () => of({ count: 1 }),
+            changes: NEVER,
+            staffList: () => of({
+              data: { items: [], page: 1, pageSize: 20, totalCount: 0 },
+              serverTime: Date.now(),
+            }),
+          },
         },
         {
           provide: DealApi,
@@ -72,6 +84,7 @@ describe('DealDrop routing and navigation', () => {
     expect(fixture.nativeElement.querySelector('nav a[href="/login"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('nav a[href="/my-reservations"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('nav a[href="/my-orders"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('nav a[href="/my-waitlist"]')).toBeNull();
   }, 15_000);
 
   it('waits for session verification and redirects anonymous users with an internal return URL', async () => {
@@ -103,6 +116,11 @@ describe('DealDrop routing and navigation', () => {
     expect(document.querySelector('[role="menu"] a[href="/account"]')).toBeTruthy();
     expect(document.querySelector('[role="menu"]')?.textContent).toContain('Log out');
     expect(harness.routeNativeElement?.querySelector('nav a[href="/my-orders"]')).toBeTruthy();
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(harness.routeNativeElement?.querySelector('nav a[href="/my-waitlist"]')?.textContent)
+        .toContain('1 offer');
+    });
     expect(harness.routeNativeElement?.querySelector('nav a[href="/login"]')).toBeNull();
     await harness.navigateByUrl('/staff/users');
     expect(TestBed.inject(Router).url).toBe('/deals');
@@ -124,7 +142,7 @@ describe('DealDrop routing and navigation', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     const navigation = harness.routeNativeElement!.querySelector('#staff-navigation');
     expect(navigation?.classList.contains('expanded')).toBe(true);
-    for (const path of ['/staff/users/create', '/staff/users/example', '/my-orders']) {
+    for (const path of ['/staff/users/create', '/staff/users/example', '/my-orders', '/my-waitlist']) {
       await harness.navigateByUrl(path);
       expect(TestBed.inject(Router).url).toBe('/staff/dashboard');
     }
@@ -135,6 +153,8 @@ describe('DealDrop routing and navigation', () => {
     const harness = await RouterTestingHarness.create('/staff/deals/sample-id/ledger');
     expect(harness.routeNativeElement?.querySelector('main h1')?.textContent).toBe('Stock ledger');
     expect(harness.routeNativeElement?.querySelector('nav a[href="/staff/users"]')).toBeTruthy();
+    await harness.navigateByUrl('/staff/deals/sample-id/waitlist');
+    expect(harness.routeNativeElement?.querySelector('main h1')?.textContent).toBe('Deal waitlist');
     await harness.navigateByUrl('/staff/users');
     expect(harness.routeNativeElement?.querySelector('main h1')?.textContent).toBe(
       'User management',
@@ -149,6 +169,7 @@ describe('DealDrop routing and navigation', () => {
       '/my-reservations/sample?tab=history',
     );
     expect(destination('/my-orders/order')).toBe('/my-orders/order');
+    expect(destination('/my-waitlist')).toBe('/my-waitlist');
     for (const url of [
       'https://example.test/',
       '//example.test/',

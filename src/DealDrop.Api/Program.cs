@@ -6,6 +6,7 @@ using DealDrop.Infrastructure.Deals;
 using DealDrop.Infrastructure.Payments;
 using DealDrop.Infrastructure.Reservations;
 using DealDrop.Infrastructure.Persistence;
+using DealDrop.Infrastructure.Waitlist;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
@@ -22,6 +23,7 @@ builder.Services.AddDealManagement();
 builder.Services.AddDealAnalytics();
 builder.Services.AddReservationManagement();
 builder.Services.AddPaymentManagement();
+builder.Services.AddWaitlistManagement();
 
 var protection = builder.Services.AddDataProtection().SetApplicationName("DealDrop");
 if (builder.Configuration["DataProtection:KeyPath"] is { Length: > 0 } keyPath)

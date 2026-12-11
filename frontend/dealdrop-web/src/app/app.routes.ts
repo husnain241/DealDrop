@@ -20,6 +20,13 @@ export const routes: Routes = [
         loadChildren: () => import('./features/deals/deal.routes').then((m) => m.dealRoutes),
       },
       {
+        path: 'my-waitlist',
+        title: 'My waitlist | DealDrop',
+        canActivate: [requireRole('Customer')],
+        loadComponent: () =>
+          import('./features/waitlist/customer-waitlist').then((m) => m.CustomerWaitlist),
+      },
+      {
         path: 'my-reservations',
         canActivate: [requireRole('Customer')],
         canActivateChild: [requireRole('Customer')],

@@ -5,6 +5,7 @@ using DealDrop.Domain.Inventory;
 using DealDrop.Domain.Orders;
 using DealDrop.Domain.Payments;
 using DealDrop.Domain.Reservations;
+using DealDrop.Domain.Waitlist;
 using DealDrop.Infrastructure.Persistence;
 using DealDrop.Infrastructure.Persistence.Models;
 using Microsoft.AspNetCore.Identity;
@@ -31,6 +32,41 @@ public sealed class PostgreSqlPersistenceTests(PostgreSqlFixture fixture) : ICla
             name => name.EndsWith("_InitialDealDropSchema", StringComparison.Ordinal));
         Assert.Empty(await migration.Database.GetPendingMigrationsAsync());
         Assert.False(migration.Database.HasPendingModelChanges());
+    }
+
+    [Fact]
+    public async Task WaitlistSchemaEnforcesActiveParticipationAndReservationOwnership()
+    {
+        await using var database = fixture.CreateRuntimeContext();
+        var (deal, _) = await AddDealAsync(database);
+        var other = CreateUser();
+        var reservation = CreateReservation(deal);
+        var unlinkedReservation = CreateReservation(deal);
+        var firstEntry = WaitlistEntry.Join(Guid.NewGuid(), deal.Id, reservation.CustomerId, Now);
+        database.AddRange(other, reservation, unlinkedReservation, firstEntry);
+        await database.SaveChangesAsync();
+        Assert.True(firstEntry.QueueSequence > 0);
+
+        var duplicate = WaitlistEntry.Join(Guid.NewGuid(), deal.Id, firstEntry.CustomerId, Now);
+        await RejectSaveAsync(database, PostgresErrorCodes.UniqueViolation, duplicate);
+        await RejectSqlAsync(database, PostgresErrorCodes.CheckViolation,
+            $"UPDATE waitlist_entries SET status = 'Offered' WHERE id = {firstEntry.Id}");
+
+        var now = Now.AddSeconds(1);
+        firstEntry.Offer(now, now.AddMinutes(5));
+        firstEntry.Claim(reservation.Id, now);
+        await database.SaveChangesAsync();
+        await RejectSaveAsync(database, PostgresErrorCodes.UniqueViolation, Claimed(reservation.CustomerId, reservation.Id));
+        await RejectSaveAsync(database, PostgresErrorCodes.ForeignKeyViolation, Claimed(other.Id, unlinkedReservation.Id));
+        await RejectPermissionAsync(database, $"DELETE FROM public.waitlist_entries WHERE id = {firstEntry.Id}");
+
+        WaitlistEntry Claimed(Guid customerId, Guid reservationId)
+        {
+            var entry = WaitlistEntry.Join(Guid.NewGuid(), deal.Id, customerId, Now);
+            entry.Offer(now, now.AddMinutes(5));
+            entry.Claim(reservationId, now);
+            return entry;
+        }
     }
 
     [Fact]

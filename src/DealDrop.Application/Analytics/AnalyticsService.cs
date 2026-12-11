@@ -81,6 +81,7 @@ public sealed record AnalyticsDeal(Guid Id, string Title, string Status, DateTim
 public sealed record AnalyticsPeriod(DateTimeOffset From, DateTimeOffset To, string Granularity);
 public sealed record AnalyticsCount(string Status, long Count);
 public sealed record AnalyticsPayments(long Approved, long Declined, long Pending);
+public sealed record AnalyticsWaitlist(long TotalEntries, long OffersIssued, long OffersClaimed, long OffersExpired);
 public sealed record AnalyticsInventory(long TotalStock, long AvailableStock, long HeldStock, long SoldStock);
 public sealed record AnalyticsSales(string Currency, string Revenue, long ConfirmedOrders);
 public sealed record AnalyticsTrend(DateTimeOffset StartsAt, long Reservations, string? Revenue);
@@ -91,7 +92,8 @@ public sealed record AnalyticsReport(
     DateTimeOffset ObservedAt, AnalyticsPeriod Period, AnalyticsDeal? Deal,
     IReadOnlyList<AnalyticsCount> DealStatuses, IReadOnlyList<AnalyticsCount> ReservationStatuses,
     AnalyticsPayments Payments, AnalyticsInventory? Inventory, IReadOnlyList<AnalyticsSales> RevenueByCurrency,
-    string? TrendCurrency, IReadOnlyList<AnalyticsTrend> Trends, IReadOnlyList<AnalyticsRanking> TopDeals)
+    string? TrendCurrency, IReadOnlyList<AnalyticsTrend> Trends, IReadOnlyList<AnalyticsRanking> TopDeals,
+    AnalyticsWaitlist Waitlist)
 {
     public long TotalDeals => DealStatuses.Sum(item => item.Count);
     public long TotalReservations => ReservationStatuses.Sum(item => item.Count);
@@ -100,6 +102,7 @@ public sealed record AnalyticsReport(
     public decimal? ReservationExpirationRate => ReservationRate("Expired");
     public decimal? PaymentFailureRate => Percentage(Payments.Declined, Payments.Approved + Payments.Declined);
     public decimal? InventoryUtilization => Inventory is { } stock ? Percentage(stock.SoldStock, stock.TotalStock) : null;
+    public decimal? OfferClaimConversionRate => Percentage(Waitlist.OffersClaimed, Waitlist.OffersIssued);
 
     private decimal? ReservationRate(string status) =>
         Percentage(ReservationStatuses.FirstOrDefault(item => item.Status == status)?.Count ?? 0, TotalReservations);

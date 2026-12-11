@@ -25,12 +25,18 @@ public sealed record InventoryReconciliationChecks(
 public sealed record InventoryReconciliationDto(
     Guid DealId, string DealTitle, StockBalances? Actual, StockBalances Expected, StockBalances? Differences,
     ReservationStockTotals ReservationTotals, InventoryReconciliationChecks Invariants, bool IsConsistent,
-    IReadOnlyList<string> Discrepancies, DateTimeOffset ReconciledAt);
+    IReadOnlyList<string> Discrepancies, DateTimeOffset ReconciledAt)
+{
+    [JsonNumberHandling(JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString)]
+    public long OutstandingOfferStock { get; init; }
+}
 
 public sealed record InventoryReconciliationSnapshot(
     Guid DealId, string DealTitle, StockBalances? Actual, StockBalances LedgerTotals, long InitialStockEntries,
     ReservationStockTotals ReservationTotals, DateTimeOffset ObservedAt)
 {
+    public long OutstandingOfferStock { get; init; }
+
     public InventoryReconciliationDto Evaluate()
     {
         var stock = Actual;
@@ -40,7 +46,7 @@ public sealed record InventoryReconciliationSnapshot(
             stock is null ? null : stock is { TotalStock: >= 0, AvailableStock: >= 0, HeldStock: >= 0, SoldStock: >= 0 },
             InitialStockEntries == 1,
             stock is null ? null : stock == LedgerTotals,
-            stock is null ? null : stock.HeldStock == ReservationTotals.HeldStock,
+            stock is null ? null : stock.HeldStock == ReservationTotals.HeldStock + OutstandingOfferStock,
             stock is null ? null : stock.SoldStock == ReservationTotals.SoldStock);
 
         var discrepancies = new List<string>();
@@ -57,12 +63,12 @@ public sealed record InventoryReconciliationSnapshot(
         if (checks.LedgerMatchesInventory == false)
             discrepancies.Add("One or more actual stock quantities differ from the sums of ledger movements.");
         if (checks.HeldMatchesReservations == false)
-            discrepancies.Add("Actual held stock differs from the quantity in Held and Payment Pending reservations.");
+            discrepancies.Add("Actual held stock differs from the combined quantity in Held and Payment Pending reservations and outstanding offers.");
         if (checks.SoldMatchesReservations == false)
             discrepancies.Add("Actual sold stock differs from the quantity in Confirmed reservations.");
 
         return new InventoryReconciliationDto(DealId, DealTitle, stock, LedgerTotals,
             stock?.DifferenceFrom(LedgerTotals), ReservationTotals, checks, discrepancies.Count == 0,
-            discrepancies, ObservedAt);
+            discrepancies, ObservedAt) { OutstandingOfferStock = OutstandingOfferStock };
     }
 }
