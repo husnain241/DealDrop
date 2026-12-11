@@ -74,7 +74,14 @@
                 ) {
                   <td class="number">{{ delta > 0 ? '+' : '' }}{{ delta | number: '1.0-0' }}</td>
                 }
-                <td>{{ entry.reason }}</td>
+                <td>
+                  {{ entry.reason }}
+                  @if (entry.waitlistEntryId) {
+                    <a class="actor-role" [routerLink]="['/staff/deals', id(), 'waitlist']">
+                      View deal waitlist
+                    </a>
+                  }
+                </td>
                 <td>
                   {{
                     entry.actorType === 'System'

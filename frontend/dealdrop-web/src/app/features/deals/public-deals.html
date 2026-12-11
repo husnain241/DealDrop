@@ -58,6 +58,7 @@
             <option value="">All statuses</option>
             <option value="Live">Live</option>
             <option value="Scheduled">Upcoming</option>
+            <option value="SoldOut">Sold out</option>
           </select>
         </label>
       </div>
@@ -122,6 +123,9 @@
                     <dd>{{ deal.holdDurationSeconds }} seconds</dd>
                   </div>
                 </dl>
+                @if (deal.status === 'SoldOut' || deal.status === 'Live') {
+                  <app-waitlist-action [deal]="deal" [now]="now()" />
+                }
               } @else {
                 <div class="card-footer">
                   <div class="price">
@@ -158,6 +162,9 @@
                         : 'View details'
                     }}
                   </a>
+                  @if (deal.status === 'SoldOut' || deal.status === 'Live') {
+                    <app-waitlist-action [deal]="deal" [now]="now()" />
+                  }
                 </div>
               }
             </div>

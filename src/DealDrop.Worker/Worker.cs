@@ -2,6 +2,7 @@ using System.Diagnostics;
 using DealDrop.Application.Deals;
 using DealDrop.Application.Payments;
 using DealDrop.Application.Reservations;
+using DealDrop.Application.Waitlist;
 using DealDrop.Domain.Common;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -10,13 +11,15 @@ namespace DealDrop.Worker;
 
 internal sealed class Worker(IServiceScopeFactory scopes, ILogger<Worker> logger,
     IOptions<DealLifecycleOptions> lifecycle, IOptions<ReservationExpirationOptions> expiration,
-    IOptions<PaymentOptions> payments) : BackgroundService
+    IOptions<PaymentOptions> payments, IOptions<WaitlistOptions> waitlist) : BackgroundService
 {
     protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
         Task.WhenAll(PollAsync<IDealLifecycleProcessor>("Deal lifecycle", lifecycle.Value.PollSeconds, lifecycle.Value.BatchSize,
                 (job, batch, token) => job.ProcessDueAsync(batch, token), stoppingToken),
             PollAsync<IReservationExpiration>("Reservation expiration", expiration.Value.PollSeconds, expiration.Value.BatchSize,
                 (job, batch, token) => job.ExpireDueAsync(batch, token), stoppingToken),
+            PollAsync<IWaitlistProcessor>("Waitlist", waitlist.Value.PollSeconds, waitlist.Value.BatchSize,
+                (job, batch, token) => job.ProcessDueAsync(batch, token), stoppingToken),
             PollAsync<PaymentReconciliation>("Payment reconciliation", payments.Value.PollSeconds, payments.Value.BatchSize,
                 (job, _, token) => job.ProcessDueAsync((id, count, age) => logger.LogWarning(
                     "Payment {PaymentId} remains pending after {PendingSeconds} seconds and {AttemptCount} reconciliation attempts; stock remains held.",

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using DealDrop.Application.Deals;
 using DealDrop.Application.Payments;
 using DealDrop.Application.Reservations;
+using DealDrop.Application.Waitlist;
 using DealDrop.Worker;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -28,6 +29,7 @@ public sealed class WorkerTests
         var expirationStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var expirationCancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var lifecycleRecovered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var waitlistStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var lifecycleScopes = 0;
         var disposedLifecycleScopes = 0;
         var expirationCalls = 0;
@@ -66,16 +68,24 @@ public sealed class WorkerTests
                 }
             }, () => disposedExpiration = true))
             .AddScoped<PaymentReconciliation>(_ => throw new TimeoutException())
+            .AddScoped<IWaitlistProcessor>(_ => new WaitlistProbe((batch, _) =>
+            {
+                Assert.Equal(19, batch);
+                waitlistStarted.TrySetResult();
+                return Task.FromResult(0);
+            }))
             .BuildServiceProvider();
         var logger = new RecordingLogger();
         using var worker = new WorkerHost(provider.GetRequiredService<IServiceScopeFactory>(), logger,
             Options.Create(new DealLifecycleOptions { PollSeconds = 1, BatchSize = 7 }),
             Options.Create(new ReservationExpirationOptions { PollSeconds = 1, BatchSize = 13 }),
-            Options.Create(new PaymentOptions { PollSeconds = 1 }));
+            Options.Create(new PaymentOptions { PollSeconds = 1 }),
+            Options.Create(new WaitlistOptions { PollSeconds = 1, BatchSize = 19 }));
         await worker.StartAsync(deadline.Token);
         try
         {
             await expirationStarted.Task.WaitAsync(deadline.Token);
+            await waitlistStarted.Task.WaitAsync(deadline.Token);
             await lifecycleRecovered.Task.WaitAsync(deadline.Token);
             Assert.Equal(1, Volatile.Read(ref expirationCalls));
             Assert.True(Volatile.Read(ref disposedLifecycleScopes) > 0);
@@ -92,7 +102,7 @@ public sealed class WorkerTests
         Assert.Contains(logger.Messages, message => message.Contains("Payment reconciliation poll failed"));
         Assert.Contains(logger.Messages, message => message.Contains("Deal lifecycle completed a batch with 1 changes"));
         Assert.DoesNotContain(logger.Messages, message => message.Contains("private dependency data"));
-        Assert.Equal(3, logger.Messages.Count(message => message.EndsWith(" stopped", StringComparison.Ordinal)));
+        Assert.Equal(4, logger.Messages.Count(message => message.EndsWith(" stopped", StringComparison.Ordinal)));
     }
 
     private sealed class LifecycleProbe(Func<int, CancellationToken, Task<int>> run, Action dispose)
@@ -115,6 +125,11 @@ public sealed class WorkerTests
             dispose();
             return ValueTask.CompletedTask;
         }
+    }
+
+    private sealed class WaitlistProbe(Func<int, CancellationToken, Task<int>> run) : IWaitlistProcessor
+    {
+        public Task<int> ProcessDueAsync(int batchSize, CancellationToken cancellationToken) => run(batchSize, cancellationToken);
     }
 
     private sealed class RecordingLogger : ILogger<WorkerHost>

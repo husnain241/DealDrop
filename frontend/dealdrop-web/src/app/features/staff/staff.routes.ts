@@ -43,6 +43,11 @@ export const staffRoutes: Routes = [
       import('../reservations/reservation-detail').then((m) => m.ReservationDetail),
   },
   {
+    path: 'deals/:id/waitlist',
+    title: 'Deal waitlist | DealDrop',
+    loadComponent: () => import('../waitlist/staff-waitlist').then((m) => m.StaffWaitlist),
+  },
+  {
     path: 'deals/:id/ledger',
     title: 'Stock ledger | DealDrop',
     loadComponent: () => import('../deals/staff-ledger').then((m) => m.StaffLedger),

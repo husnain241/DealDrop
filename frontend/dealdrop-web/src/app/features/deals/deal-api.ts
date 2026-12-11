@@ -50,6 +50,7 @@ export interface LedgerEntry {
   id: string;
   dealId: string;
   reservationId: string | null;
+  waitlistEntryId?: string | null;
   actorUserId: string | null;
   actorType: 'User' | 'System';
   actorName?: string | null;
@@ -89,6 +90,7 @@ export interface InventoryReconciliation {
   expected: StockBalances;
   differences: StockBalances | null;
   reservationTotals: Pick<StockBalances, 'heldStock' | 'soldStock'>;
+  outstandingOfferStock: string;
   invariants: {
     inventoryPresent: boolean;
     totalBalances: boolean | null;
@@ -121,9 +123,11 @@ export class DealApi {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
 
-  listPublic(page: number, pageSize: number): Observable<Timed<Page<Deal>>> {
+  listPublic(page: number, pageSize: number, includeSoldOut = false): Observable<Timed<Page<Deal>>> {
+    const params: Record<string, number | boolean> = { page, pageSize };
+    if (includeSoldOut) params['includeSoldOut'] = true;
     return this.http
-      .get<Page<Deal>>(publicPath, { params: { page, pageSize }, observe: 'response' })
+      .get<Page<Deal>>(publicPath, { params, observe: 'response' })
       .pipe(map(withServerTime));
   }
 

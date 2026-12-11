@@ -18,6 +18,9 @@ const movements = new Map([
   ['Expire', 'Hold expired'],
   ['Confirm', 'Purchase confirmed'],
   ['Adjustment', 'Stock adjusted'],
+  ['WaitlistOffer', 'Waitlist offer allocated'],
+  ['WaitlistRelease', 'Waitlist offer released'],
+  ['WaitlistClaim', 'Waitlist offer claimed'],
 ]);
 
 @Component({

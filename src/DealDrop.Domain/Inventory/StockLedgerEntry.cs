@@ -8,6 +8,7 @@ public sealed class StockLedgerEntry
         Guid id,
         Guid dealId,
         Guid? reservationId,
+        Guid? waitlistEntryId,
         Guid? actorUserId,
         ActorType actorType,
         StockMovementType movementType,
@@ -21,6 +22,7 @@ public sealed class StockLedgerEntry
         Id = id;
         DealId = dealId;
         ReservationId = reservationId;
+        WaitlistEntryId = waitlistEntryId;
         ActorUserId = actorUserId;
         ActorType = actorType;
         MovementType = movementType;
@@ -35,6 +37,7 @@ public sealed class StockLedgerEntry
     public Guid Id { get; }
     public Guid DealId { get; }
     public Guid? ReservationId { get; }
+    public Guid? WaitlistEntryId { get; }
     public Guid? ActorUserId { get; }
     public ActorType ActorType { get; }
     public StockMovementType MovementType { get; }
@@ -54,7 +57,8 @@ public sealed class StockLedgerEntry
         StockMovementType movementType,
         InventoryDelta delta,
         string reason,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        Guid? waitlistEntryId = null)
     {
         DomainValidation.Id(id, nameof(id));
         DomainValidation.Id(dealId, nameof(dealId));
@@ -62,7 +66,17 @@ public sealed class StockLedgerEntry
         ValidateDelta(movementType, delta);
 
         var requiresReservation = movementType is StockMovementType.Reserve or StockMovementType.Cancel
-            or StockMovementType.Expire or StockMovementType.Confirm;
+            or StockMovementType.Expire or StockMovementType.Confirm or StockMovementType.WaitlistClaim;
+        var requiresOffer = movementType is StockMovementType.WaitlistOffer or StockMovementType.WaitlistRelease
+            or StockMovementType.WaitlistClaim;
+        if (requiresOffer != waitlistEntryId.HasValue)
+        {
+            throw new ArgumentException("The waitlist reference does not match the movement type.", nameof(waitlistEntryId));
+        }
+        if (waitlistEntryId is { } offerId)
+        {
+            DomainValidation.Id(offerId, nameof(waitlistEntryId));
+        }
         if (requiresReservation && reservationId is null)
         {
             throw new ArgumentException("This movement requires a reservation identifier.", nameof(reservationId));
@@ -79,7 +93,7 @@ public sealed class StockLedgerEntry
         }
 
         return new StockLedgerEntry(
-            id, dealId, reservationId, actorUserId, actorType, movementType,
+            id, dealId, reservationId, waitlistEntryId, actorUserId, actorType, movementType,
             delta.TotalDelta, delta.AvailableDelta, delta.HeldDelta, delta.SoldDelta,
             DomainValidation.Text(reason, nameof(reason)), DomainValidation.Utc(now));
     }
@@ -101,6 +115,9 @@ public sealed class StockLedgerEntry
             StockMovementType.Confirm => total == 0 && available == 0 && held < 0 && sold > 0,
             StockMovementType.Adjustment =>
                 total != 0 && total != int.MinValue && available == total && held == 0 && sold == 0,
+            StockMovementType.WaitlistOffer => delta == new InventoryDelta(0, -1, 1, 0),
+            StockMovementType.WaitlistRelease => delta == new InventoryDelta(0, 1, -1, 0),
+            StockMovementType.WaitlistClaim => delta == new InventoryDelta(0, 0, 0, 0),
             _ => throw new ArgumentOutOfRangeException(nameof(movementType))
         };
 

@@ -29,6 +29,8 @@ public sealed partial class ReservationApiTests
         Assert.Empty(report.TopDeals);
         Assert.Null(report.Inventory);
         Assert.Null(report.PaymentFailureRate);
+        Assert.Equal(new AnalyticsWaitlist(0, 0, 0, 0), report.Waitlist);
+        Assert.Null(report.OfferClaimConversionRate);
         Assert.Equal(30, report.Trends.Count);
         Assert.All(report.Trends, point => Assert.Equal((0L, null), (point.Reservations, point.Revenue)));
         Assert.Equal(TimeSpan.Zero, report.ObservedAt.Offset);
@@ -135,6 +137,66 @@ public sealed partial class ReservationApiTests
         Assert.Equal(0, bounded.ConfirmedOrders);
         Assert.Equal(0, bounded.Payments.Declined);
         Assert.Equal(before, await StoredInventoryStateAsync());
+    }
+
+    [Fact]
+    public async Task WaitlistAnalyticsUsesOfferIssuanceCohortAndKeepsUnclaimedOffersOutOfReservations()
+    {
+        var admin = await AccountAsync("analytics-admin", BusinessRoles.Admin);
+        var owner = await AccountAsync("analytics-manager", BusinessRoles.DealManager);
+        var otherOwner = await AccountAsync("analytics-other-manager", BusinessRoles.DealManager);
+        var first = await AccountAsync("analytics-first", BusinessRoles.Customer);
+        var second = await AccountAsync("analytics-second", BusinessRoles.Customer);
+        var third = await AccountAsync("analytics-third", BusinessRoles.Customer);
+        var fourth = await AccountAsync("analytics-fourth", BusinessRoles.Customer);
+        var deal = await DealAsync(owner.Id, 1);
+        var foreign = await DealAsync(otherOwner.Id, 0);
+        using var staff = await SignInAsync(admin.Email);
+        using var manager = await SignInAsync(owner.Email);
+        using var firstBuyer = await SignInAsync(first.Email);
+        using var secondBuyer = await SignInAsync(second.Email);
+        using var thirdBuyer = await SignInAsync(third.Email);
+        using var fourthBuyer = await SignInAsync(fourth.Email);
+
+        var originalHold = await HoldForAnalyticsAsync(firstBuyer, deal, 1, "analytics-initial-hold");
+        var claimed = await JoinWaitlistAsync(firstBuyer, deal, "analytics-claimed");
+        var expired = await JoinWaitlistAsync(secondBuyer, deal, "analytics-expired");
+        var alsoExpired = await JoinWaitlistAsync(thirdBuyer, deal, "analytics-also-expired");
+        var declined = await JoinWaitlistAsync(fourthBuyer, deal, "analytics-declined");
+        await JoinWaitlistAsync(firstBuyer, foreign, "analytics-foreign");
+
+        await AddWaitlistStockAsync(staff, deal, quantity: 4);
+        var offered = await ReadWaitlistAsync(firstBuyer, deal);
+        var offerStart = Assert.IsType<DateTimeOffset>(offered.OfferedAt);
+        Assert.True(offerStart > declined.CreatedAt);
+        using var claim = await firstBuyer.SendAsync(HttpMethod.Post, ClaimWaitlistPath(claimed.Id));
+        var reservation = await BodyAsync<ReservationDto>(claim, 200);
+        await ReachOfferDeadlineAsync(expired.Id);
+        await ReachOfferDeadlineAsync(alsoExpired.Id);
+        await ProcessWaitlistAsync();
+        using var leave = await fourthBuyer.SendAsync(HttpMethod.Delete, $"/api/v1/waitlist/{declined.Id}");
+        Assert.Equal(HttpStatusCode.OK, leave.StatusCode);
+
+        var own = await ReadAnalyticsAsync(manager, AnalyticsOverview);
+        Assert.Equal(new AnalyticsWaitlist(4, 4, 1, 2), own.Waitlist);
+        Assert.Equal(25m, own.OfferClaimConversionRate);
+        Assert.Equal(2, own.TotalReservations);
+        Assert.Equal(0, own.ConfirmedOrders);
+        Assert.Equal(0m, own.ReservationConversionRate);
+        var all = await ReadAnalyticsAsync(staff, AnalyticsOverview);
+        Assert.Equal(new AnalyticsWaitlist(5, 4, 1, 2), all.Waitlist);
+
+        var beforeOffers = await ReadAnalyticsAsync(manager, DealAnalyticsPath(deal) +
+            $"?from={UtcBoundary(originalHold.CreatedAt)}&to={UtcBoundary(offerStart)}");
+        Assert.Equal(new AnalyticsWaitlist(4, 0, 0, 0), beforeOffers.Waitlist);
+        Assert.Null(beforeOffers.OfferClaimConversionRate);
+        Assert.Equal(originalHold.CreatedAt, beforeOffers.Deal?.FirstSoldOutAt);
+
+        var offersOnly = await ReadAnalyticsAsync(manager, DealAnalyticsPath(deal) +
+            $"?from={UtcBoundary(offerStart)}&to={UtcBoundary(reservation.CreatedAt)}");
+        Assert.Equal(new AnalyticsWaitlist(0, 4, 1, 2), offersOnly.Waitlist);
+        Assert.Equal(25m, offersOnly.OfferClaimConversionRate);
+        Assert.Equal(0, offersOnly.TotalReservations);
     }
 
     [Fact]

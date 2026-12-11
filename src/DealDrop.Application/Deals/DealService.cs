@@ -6,8 +6,10 @@ namespace DealDrop.Application.Deals;
 
 public sealed class DealService(IDealStore store)
 {
-    public async Task<DealPage<DealDto>> ListPublicAsync(int page, int pageSize, CancellationToken cancellationToken) =>
-        (await store.ListAsync(DealPaging.Validate(page, pageSize), null, cancellationToken)).Map(deal => deal.ToPublic());
+    public async Task<DealPage<DealDto>> ListPublicAsync(int page, int pageSize, CancellationToken cancellationToken,
+        bool includeSoldOut = false) =>
+        (await store.ListAsync(DealPaging.Validate(page, pageSize) with { IncludeSoldOut = includeSoldOut }, null, cancellationToken))
+        .Map(deal => deal.ToPublic());
 
     public async Task<DealDto> GetPublicAsync(Guid id, CancellationToken cancellationToken) =>
         (await store.GetAsync(id, null, cancellationToken)).ToPublic();

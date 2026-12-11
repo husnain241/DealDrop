@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Serialization;
 using DealDrop.Application.Accounts;
+using DealDrop.Domain.Common;
 using DealDrop.Domain.Deals;
 using DealDrop.Domain.Inventory;
 using DealDrop.Domain.Reservations;
@@ -114,6 +115,37 @@ public sealed class ReservationService(IReservationStore store)
     public static Reservation CreateHold(Guid id, Deal deal, DealInventory inventory, Guid customerId,
         int quantity, long allocated, DateTimeOffset now)
     {
+        var status = RequireOpenDeal(deal, inventory, now);
+        if (inventory.AvailableStock < quantity || status == DealStatus.SoldOut)
+        {
+            throw ReservationException.Conflict("INSUFFICIENT_STOCK", "There is not enough available stock.");
+        }
+
+        RequireCustomerCapacity(deal, allocated, quantity);
+        return CreateReservation(id, deal, customerId, quantity, now);
+    }
+
+    public static Reservation CreateOfferHold(Guid id, Deal deal, DealInventory inventory, Guid customerId,
+        long allocatedIncludingOffer, DateTimeOffset now)
+    {
+        RequireOpenDeal(deal, inventory, now);
+        RequireCustomerCapacity(deal, allocatedIncludingOffer, 0);
+        if (inventory.HeldStock < 1)
+            throw new DomainRuleException("The offered unit is missing from held inventory.");
+
+        return CreateReservation(id, deal, customerId, 1, now);
+    }
+
+    public static void RequireCustomerCapacity(Deal deal, long allocated, int additionalQuantity)
+    {
+        if (allocated > (long)deal.CustomerLimit - additionalQuantity)
+        {
+            throw ReservationException.Conflict("CUSTOMER_LIMIT_EXCEEDED", "The requested quantity exceeds the per-customer limit.");
+        }
+    }
+
+    private static DealStatus RequireOpenDeal(Deal deal, DealInventory inventory, DateTimeOffset now)
+    {
         if (deal.Status == DealStatus.Draft)
         {
             throw ReservationException.Missing();
@@ -125,16 +157,11 @@ public sealed class ReservationService(IReservationStore store)
             throw ReservationException.Conflict("DEAL_NOT_LIVE", "The deal is not currently open for reservations.");
         }
 
-        if (inventory.AvailableStock < quantity || status == DealStatus.SoldOut)
-        {
-            throw ReservationException.Conflict("INSUFFICIENT_STOCK", "There is not enough available stock.");
-        }
+        return status;
+    }
 
-        if (allocated > (long)deal.CustomerLimit - quantity)
-        {
-            throw ReservationException.Conflict("CUSTOMER_LIMIT_EXCEEDED", "The requested quantity exceeds the per-customer limit.");
-        }
-
+    private static Reservation CreateReservation(Guid id, Deal deal, Guid customerId, int quantity, DateTimeOffset now)
+    {
         try
         {
             return Reservation.Create(id, deal.Id, customerId, quantity, deal.DealPrice, deal.Currency,

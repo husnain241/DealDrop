@@ -3,6 +3,7 @@ using DealDrop.Domain.Inventory;
 using DealDrop.Domain.Orders;
 using DealDrop.Domain.Payments;
 using DealDrop.Domain.Reservations;
+using DealDrop.Domain.Waitlist;
 using DealDrop.Infrastructure.Persistence.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -17,6 +18,7 @@ public sealed class DealDropDbContext(DbContextOptions<DealDropDbContext> option
     public DbSet<Deal> Deals => Set<Deal>();
     public DbSet<DealInventory> DealInventories => Set<DealInventory>();
     public DbSet<Reservation> Reservations => Set<Reservation>();
+    public DbSet<WaitlistEntry> WaitlistEntries => Set<WaitlistEntry>();
     public DbSet<PaymentAttempt> PaymentAttempts => Set<PaymentAttempt>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<StockLedgerEntry> StockLedgerEntries => Set<StockLedgerEntry>();

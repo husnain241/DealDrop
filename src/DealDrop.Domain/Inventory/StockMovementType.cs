@@ -7,5 +7,8 @@ public enum StockMovementType
     Cancel,
     Expire,
     Confirm,
-    Adjustment
+    Adjustment,
+    WaitlistOffer,
+    WaitlistRelease,
+    WaitlistClaim
 }

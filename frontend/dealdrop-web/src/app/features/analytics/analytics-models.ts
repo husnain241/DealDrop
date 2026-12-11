@@ -41,9 +41,16 @@ export interface AnalyticsReport {
   reservationExpirationRate: number | null;
   paymentFailureRate: number | null;
   inventoryUtilization: number | null;
+  offerClaimConversionRate: number | null;
   dealStatuses: { status: DealStatus; count: number }[];
   reservationStatuses: { status: string; count: number }[];
   payments: { approved: number; declined: number; pending: number };
+  waitlist: {
+    totalEntries: number;
+    offersIssued: number;
+    offersClaimed: number;
+    offersExpired: number;
+  };
   inventory: {
     totalStock: number;
     availableStock: number;

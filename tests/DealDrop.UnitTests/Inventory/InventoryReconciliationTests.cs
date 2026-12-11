@@ -20,6 +20,18 @@ public sealed class InventoryReconciliationTests
     }
 
     [Fact]
+    public void OutstandingOffersAndOrdinaryHoldsReconcileWithoutDoubleCounting()
+    {
+        var balances = new StockBalances(4, 1, 2, 1);
+        var snapshot = new InventoryReconciliationSnapshot(Guid.NewGuid(), "Deal", balances, balances, 1,
+            new ReservationStockTotals(1, 1), DateTimeOffset.UnixEpoch) { OutstandingOfferStock = 1 };
+
+        Assert.True(snapshot.Evaluate().IsConsistent);
+        Assert.Equal(1, snapshot.Evaluate().OutstandingOfferStock);
+        Assert.False((snapshot with { OutstandingOfferStock = 0 }).Evaluate().IsConsistent);
+    }
+
+    [Fact]
     public void ReportsEachFailedCheckAndPreservesSignedWideDifferences()
     {
         var snapshot = new InventoryReconciliationSnapshot(Guid.NewGuid(), "Deal",
