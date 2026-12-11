@@ -33,11 +33,11 @@ flowchart TD
 | Application | Use cases, DTOs, interfaces, validation and orchestration |
 | Infrastructure | EF Core, Npgsql, PostgreSQL, Identity, sessions, Redis and provider HTTP integration |
 | API | ASP.NET Core Web API controllers, authentication, authorization handlers, middleware and dependency injection |
-| Worker | Deal scheduling, hold expiration and payment reconciliation via shared use cases |
+| Worker | Deal scheduling, hold expiration, payment reconciliation and waitlist recovery via shared use cases |
 | PaymentMock | Charge creation, replay, lookup and durable simulated outcomes |
 | Angular | Angular 21 client-side application with Angular Material 21, TypeScript and SCSS. Node.js 24 LTS is recommended for development. |
 
-Business modules are Identity and User Management, Deal Management, Reservation Management, Payment Management, Inventory and Stock Ledger, and Reporting and Reconciliation. Waitlist and Notifications are optional. Use .NET 10 and C#, FluentValidation or built-in validation, Serilog, OpenAPI and Swagger, xUnit, Testcontainers, WebApplicationFactory, k6, Git and GitHub. Choose compatible, supported dependency versions during implementation.
+Business modules are Identity and User Management, Deal Management, Reservation Management, Payment Management, Inventory and Stock Ledger, Waitlist Management, and Reporting and Reconciliation. Use .NET 10 and C#, FluentValidation or built-in validation, Serilog, OpenAPI and Swagger, xUnit, Testcontainers, WebApplicationFactory, k6, Git and GitHub. Choose compatible, supported dependency versions during implementation.
 
 ## Reservation and payment
 
@@ -64,6 +64,14 @@ sequenceDiagram
 ```
 
 The deal lock serializes stock writes for one deal and permits work on different deals concurrently. Keep lock durations short. Durable payment attempts make recovery possible after an HTTP timeout, process crash or lost local response. Pending attempts can keep stock held beyond the original deadline. Backoff and operational alerts address prolonged uncertainty. Redis supports auxiliary functions. PostgreSQL owns inventory correctness. Keep the design free of generic repositories, CQRS frameworks, MediatR, event sourcing, Kafka, Kubernetes and distributed inventory locks.
+
+### Waitlist management
+
+An entry retains the join, optional offer and terminal outcome in PostgreSQL. Available units transfer into held stock under the existing deal row lock. Reservation cancellation and expiry, definitive payment outcomes that release stock, and staff replenishment run queue promotion within their inventory transaction. A standard reservation also processes queued demand before allocating residual stock. The database provides the FIFO order and the time used to decide each transition.
+
+A claim creates a Reservation and its initial history and links them to the entry. The claim ledger row records the ownership transfer. Stock was already moved at offer creation. Repeated claims return the associated reservation. After cancellation or a crash, the transaction either committed all changes or left the original state eligible for recovery.
+
+An independent bounded Worker poll discovers due waitlist work and processes one deal transaction at a time. The deal row lock serializes the poll with HTTP mutations and other Worker instances. The batch size caps the number of synchronous queue transitions so a large release can require multiple polls. Any units remaining after a bounded pass stay protected from ordinary reservations while waiters remain. On restart the poll rediscovers queued entries, outstanding allocations and ended deals from PostgreSQL. The Angular customer layout polls the active offer count, and customers can check their queue position, open offers and history from the waitlist page. Staff read a scoped paginated view. [Waitlist business rules](business-rules.md#waitlist-and-exclusive-offers)
 
 ## Security and deployment
 
@@ -131,12 +139,12 @@ The staff reconciliation page requests one PostgreSQL-backed report. Infrastruct
 
 The Worker defaults to checking up to 100 due deals every five seconds. Each deal is processed in its own Read Committed transaction. A busy deal is skipped and can be picked up on a later poll. Public queries apply the same deadline rules using database time. Deal responses are marked `no-store` to keep caches from serving stale state. Transaction retries are limited to PostgreSQL deadlock or serialization failures that abort the transaction.
 
-Deal lifecycle, reservation expiration, and reconciliation run independently. Each poll creates and disposes its own DI scope and waits for completion before scheduling the next poll. A failed poll adds exponential delay capped at the greater of 60 seconds and its configured interval. A successful poll restores the normal interval. Host shutdown cancels both waits and in-flight work. Compose gives the Worker 30 seconds to stop, and its health probe checks process liveness.
+Deal lifecycle, reservation expiration, payment reconciliation and waitlist processing run independently. Each poll creates and disposes its own DI scope and waits for completion before scheduling the next poll. A failed poll adds exponential delay capped at the greater of 60 seconds and its configured interval. A successful poll restores the normal interval. Host shutdown cancels both waits and in-flight work. Compose gives the Worker 30 seconds to stop, and its health probe checks process liveness.
 
 Angular deal routes call these endpoints through one typed service. Staff mutations bootstrap antiforgery through the existing auth service. The application uses backend paging and the current session role to display eligible actions. Public countdowns use the response `Date` header when available and re-query the API at lifecycle boundaries and at least every 30 seconds during active browsing. The API determines public visibility and valid transitions.
 
 ### Staff analytics
 
-The staff analytics controller applies the existing staff policy. Application validates the filters, evaluates ratios, and handles out-of-scope selections. Infrastructure reuses the deal ownership rule and runs one parameterized PostgreSQL SELECT for a consistent snapshot. Deal, reservation, payment-attempt, and order aggregates retain their own grains so multiple attempts cannot multiply order revenue. Analytics reads use the existing runtime database privileges and acquire no row locks.
+The staff analytics controller applies the existing staff policy. Application validates the filters, evaluates ratios, and handles out-of-scope selections. Infrastructure reuses the deal ownership rule and runs one parameterized PostgreSQL SELECT for a consistent snapshot. Reservations, payment attempts, orders and waitlist entries are aggregated independently before combining their counts. Waitlist outcomes use the offer issuance cohort. Analytics reads use existing runtime database privileges and acquire no row locks.
 
 Angular shares the same analytics view between the staff dashboard and deal details. The Material date range maps calendar days to UTC bounds. Lightweight CSS charts pair with expandable data tables, and currency amounts keep their decimal-string precision in labels. [Analytics API contract](api-design.md#staff-analytics)

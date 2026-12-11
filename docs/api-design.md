@@ -16,7 +16,7 @@ The main API uses `/api/v1`. PaymentMock exposes its own internal routes. Resour
 | POST /users/staff | Admin, create staff account |
 | PATCH /users/{id}/role | Admin, change role and revoke affected sessions |
 | PATCH /users/{id}/status | Admin, change active status and revoke sessions on deactivation |
-| GET /deals | Public, list upcoming and live deals |
+| GET /deals | Public, list upcoming and live deals, with optional current sold-out deals |
 | GET /deals/{id} | Public, read upcoming, live or currently sold-out deal |
 | GET /staff/deals | Admin all, Deal Manager own |
 | GET /staff/deals/{id} | Admin all, Deal Manager own |
@@ -25,6 +25,12 @@ The main API uses `/api/v1`. PaymentMock exposes its own internal routes. Resour
 | POST /staff/deals/{id}/schedule | Staff with deal access and valid Draft transition |
 | POST /staff/deals/{id}/stock-adjustments | Admin only, adjust total and available stock on a Draft or unended published deal |
 | POST /deals/{id}/reservations | Customer, reserve units with idempotency key |
+| POST /deals/{id}/waitlist | Customer, join the waitlist using an idempotency key |
+| GET /deals/{id}/waitlist | Customer, read own latest entry for the deal |
+| GET /waitlist | Customer, list own entries |
+| GET /waitlist/offers | Customer, count own currently claimable offers |
+| POST /waitlist/{entryId}/claim | Customer, claim an owned offer and receive the reservation |
+| DELETE /waitlist/{entryId} | Customer, leave an owned entry or decline its offer |
 | GET /reservations/me | Customer, list own reservations |
 | GET /reservations/{id} | Customer, read owned reservation |
 | GET /reservations/{id}/history | Customer, read owned reservation history |
@@ -41,6 +47,7 @@ The main API uses `/api/v1`. PaymentMock exposes its own internal routes. Resour
 | GET /staff/deals/{id}/inventory/reconciliation | Admin all, Deal Manager own |
 | GET /staff/analytics/overview | Admin all, Deal Manager own |
 | GET /staff/deals/{id}/analytics | Admin any, Deal Manager own |
+| GET /staff/deals/{id}/waitlist | Admin any, Deal Manager own, list entries for the deal |
 | GET /health | Operational probe, minimal status |
 
 ## PaymentMock endpoints
@@ -131,13 +138,13 @@ Create returns `201 Created` with a `Location` for the staff detail resource. Pa
 
 Send an empty POST for scheduling. For a stock adjustment, send `{"quantityDelta":-5,"reason":"Five units removed after a count"}`. A successful edit, schedule or adjustment returns the updated staff DTO. The public deal DTO has the display and commercial fields, `id`, `status`, and `availableStock`. The staff DTO adds `createdByUserId`, `createdAt`, `updatedAt`, and `inventory` alongside the nested `deal`. The inventory endpoint returns the four stock balances and `updatedAt`. Ledger entries contain movement and actor metadata, the four deltas, reason and creation time.
 
-Lists and ledger accept `page` and `pageSize`, defaulting to 1 and 20, with a maximum page size of 100. Responses contain `items`, `page`, `pageSize`, and `totalCount`. Deals sort by go-live time and ID. The ledger sorts by creation time and ID. Public reads hide Draft and Ended deals and use database time when calculating effective status. Sold-out details remain visible until the end deadline.
+Lists and ledger accept `page` and `pageSize`, defaulting to 1 and 20, with a maximum page size of 100. Responses contain `items`, `page`, `pageSize`, and `totalCount`. Deals sort by go-live time and ID. The ledger sorts by creation time and ID. Public reads hide Draft and Ended deals and use database time when calculating effective status. Sold-out details remain visible until the end deadline. Add `includeSoldOut=true` to include those deals in the public list. Waitlist ledger movements expose `waitlistEntryId`.
 
 Staff mutations require the current CSRF token. Missing sessions return `401`, forbidden roles return `403`, and a Deal Manager receives `404` for a deal they do not own. Invalid state transitions and conflicting stock balances return `409` with `INVALID_STATE_TRANSITION`, `INSUFFICIENT_STOCK`, or `STOCK_LIMIT_EXCEEDED`. Invalid fields, unrecognized request members and failed CSRF checks return `400`.
 
 ## Idempotency
 
-Require `Idempotency-Key` on Reserve and Pay. Scope keys by authenticated user and operation. Fingerprint the target and material request fields using a representation safe to persist. Reserve commits its replay response with the hold. A matching repeat replays the recorded result without new side effects. The same key with different input returns `409 IDEMPOTENCY_CONFLICT`. Serialize concurrent claims at the database. Payment duplicates reuse the persisted attempt and provider key, including during an uncertain result. A deliberate retry after definitive decline uses a new key.
+Require `Idempotency-Key` on Reserve, Pay and waitlist join. Scope keys by authenticated user and operation. Fingerprint the target and material request fields using a representation safe to persist. Reserve commits its replay response with the hold. A matching repeat replays the recorded result without new side effects. The same key with different input returns `409 IDEMPOTENCY_CONFLICT`. Serialize concurrent claims at the database. Payment duplicates reuse the persisted attempt and provider key, including during an uncertain result. A deliberate retry after definitive decline uses a new key.
 
 Authenticate and enforce resource access before returning stored data. Resolve an existing authorized replay before checking mutable eligibility such as stock, hold expiry or reservation status. A payment made with a different key cannot bypass the reservation's existing pending or approved attempt. A transport failure after the payment claim commits leaves the attempt pending and returns `202` when the API can respond.
 
@@ -148,6 +155,16 @@ Reserve accepts exactly one `Idempotency-Key` with 1 to 128 characters from `Aâ€
 Customer detail and staff detail return the reservation ID, deal ID, customer ID, quantity, status, unit price, currency, creation time, hold deadline, last update, and terminal timestamps where applicable. The customer and staff lists accept `page` and `pageSize` and order newest first. Customer history starts with `Held` and a null previous status, includes actor and reason, and accepts the same paging parameters. Lists and history default to page 1 and size 20 and accept sizes up to 100.
 
 An empty cancellation POST returns `200` with the cancelled reservation. Repeat cancellation and attempts to cancel pending or confirmed reservations return `409 INVALID_STATE_TRANSITION`. An expired hold returns `409 HOLD_EXPIRED` and stays allocated until the Worker releases it. Customer and staff access follows the role and ownership rules above. A resource outside the callerâ€™s ownership or a Draft deal submitted for reservation returns `404`. Both customer mutations require CSRF protection.
+
+## Waitlist management
+
+Send an empty join POST with the same idempotency key syntax as Reserve. A new entry returns `201`. A second join with a different key while an entry is already Waiting or Offered returns that entry with `200`. Replaying a join key returns its original status and body. Read the deal's waitlist endpoint to see the entry's latest state. Reusing the key on a different deal returns `409 IDEMPOTENCY_CONFLICT`.
+
+An entry includes `id`, `dealId`, `dealTitle`, `imageUrl`, `status`, `createdAt`, `offeredAt`, `offerExpiresAt`, `claimedAt`, `reservationId`, `updatedAt`, `queuePosition`, and `reason`. A waiting entry can expose its one-based position without identifying any other Customer. Staff entries also include `customerId`. Customer and staff lists use the standard paging contract. Add `activeOnly=true` to the customer list to request active entries. The offers count endpoint returns `{ "count": 2 }`, counting offers that remain claimable by time.
+
+Send an empty claim POST while the entry is Offered and before both the offer and deal deadlines. A successful claim returns `200` with the standard reservation detail DTO. Once claimed, repeating the request returns the linked reservation with its current status and original hold deadline. DELETE returns `200` with the entry after leaving or declining. Repeating DELETE for a Cancelled or Expired entry returns that entry. Manage a Claimed entry through its linked reservation. Use a new join key to rejoin when eligible.
+
+This API uses the standard Problem Details and CSRF conventions. Mutations require a valid Customer session and antiforgery token. Unauthorized roles receive `403`. A missing or out-of-scope entry or deal returns `404`. Conflicts return `409` with `DEAL_NOT_LIVE`, `WAITLIST_NOT_SOLD_OUT`, `CUSTOMER_LIMIT_EXCEEDED`, `WAITLIST_OFFER_EXPIRED`, or `WAITLIST_OFFER_UNAVAILABLE`, depending on the state and operation. Admin can read any deal's staff list. Deal Managers can read only their own deals. [Waitlist transitions and eligibility](business-rules.md#waitlist-and-exclusive-offers)
 
 ## Payment management
 
@@ -168,7 +185,8 @@ Angular retrieves the reservation and payment history when checkout opens or rel
 | `dealId`, `dealTitle` | Authorized deal reference and display title |
 | `actual`, `expected`, `differences` | Balances with `totalStock`, `availableStock`, `heldStock`, and `soldStock`. Expected is the sum of all ledger movements. Difference is actual minus expected. Actual and differences are `null` if the inventory record is missing. |
 | `reservationTotals` | `heldStock` for Held and PaymentPending reservations, including unreleased overdue holds, and `soldStock` for Confirmed reservations |
-| `invariants` | `inventoryPresent`, `totalBalances`, `quantitiesNonNegative`, `ledgerInitialized`, `ledgerMatchesInventory`, `heldMatchesReservations`, and `soldMatchesReservations`. Checks that need a missing inventory record return `null`. |
+| `outstandingOfferStock` | One held unit for each Offered waitlist entry, including unreleased overdue offers |
+| `invariants` | `inventoryPresent`, `totalBalances`, `quantitiesNonNegative`, `ledgerInitialized`, `ledgerMatchesInventory`, `heldMatchesReservations`, and `soldMatchesReservations`. The held invariant includes outstanding offer stock. Checks that need a missing inventory record return `null`. |
 | `isConsistent`, `discrepancies` | Overall boolean result and explanations for failed checks. Discrepancy reports also return HTTP 200. |
 | `reconciledAt` | UTC PostgreSQL statement timestamp |
 
@@ -186,6 +204,8 @@ Quantity fields in this report are base-10 integer strings so clients can preser
 | `trendCurrency` | Optional three-letter currency code for the revenue trend alone. By default the API selects the currency with the most confirmed orders, with ties broken by currency code. |
 
 Invalid filters return 400 Problem Details. The response contains `observedAt`, the applied `period`, selected `deal` metadata when a deal ID is present, counts, rates, inventory balances, `revenueByCurrency`, `trendCurrency`, `trends`, and up to ten `topDeals`. Trend buckets include zero activity and expose their UTC start as `startsAt`. Monetary quantities are base-10 strings grouped by currency. Per-deal first sell-out uses reliable ledger history and can be `null`. Detailed definitions are in the [analytics business rules](business-rules.md#staff-analytics).
+
+The response also includes `waitlist` with `totalEntries`, `offersIssued`, `offersClaimed`, and `offersExpired`, plus `offerClaimConversionRate`. This percentage uses issued offers in the selected dates as the denominator and is `null` when no offers were issued. Reservation counts and confirmed orders are calculated independently.
 
 ## Browser authentication
 

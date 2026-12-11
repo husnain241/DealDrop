@@ -22,13 +22,13 @@ Before Day 1, confirm a Docker-capable development or verification environment f
 | Manual deal ending | Open. The specified transitions describe scheduled ending. |
 | Detailed session implementation | Task 5.9 uses opaque revocable cookies with an eight-hour absolute default. Bootstrap a fresh CSRF token before registration or login and after login or logout. |
 | Reconciliation backoff and alert thresholds | Open. Five seconds is the proposed outbound API timeout. |
-| Optional waitlist inventory design | Deferred. Exclusive offers need a stock-allocation decision before implementation. |
+| Waitlist inventory design | Task 5.14.5 stores one exclusive unit per offer in held stock and transfers ownership on claim without changing balances. |
 | Post-activation edits | Task 5.10 preserves Draft-only edits for both staff roles. Stock adjustments have their own rules. |
 | Payment replay and timing | Confirm safe provider resubmission parameters, pending replay responses, randomized scenario precedence and how a claim validated before expiry but committed after it is handled. |
 | Timeout simulation | Confirm the eventual outcome of the timeout test card and the charge status visible to lookup during the 15-second response delay. |
 | Idempotency lifecycle | Task 5.11 resolves Reserve. Keys are bounded to 128 characters. Concurrent submissions wait for the first committed result. Rejected Reserve transactions roll back new claims. Retention and Pay-specific behavior remain open. |
-| API access and reporting | Task 5.14.4 adds staff analytics with UTC date filtering and deal ownership scope. Waitlist conversion follows the waitlist milestone. |
-| Deal editing and visibility | Task 5.10 limits editing and scheduling to Draft. Public lists show upcoming and live deals, and current sold-out deals remain visible by detail until the end deadline. |
+| API access and reporting | Task 5.14.4 adds staff analytics with UTC date filtering and deal ownership scope. Task 5.14.5 adds waitlist entry and offer counts and offer claim conversion. |
+| Deal editing and visibility | Task 5.10 limits editing and scheduling to Draft. Task 5.14.5 adds a public list option for unended SoldOut deals so Customers can join their waitlists. |
 | Reviewer and load accounts | Task 5.9 seeds 53 accounts on a fresh development database. This includes three reviewer accounts and 50 additional Customers. Provisioning 1,000 distinct load accounts remains open. |
 
 Docker Desktop and the local Compose configuration are available for the infrastructure milestone. Review the documentation and render the Mermaid diagrams before submission. Run the acceptance checks once their corresponding features exist.
@@ -36,6 +36,8 @@ Docker Desktop and the local Compose configuration are available for the infrast
 Task 5.14.3 adds per-deal stock reconciliation with read-only PostgreSQL verification on disposable databases.
 
 Task 5.14.4 adds on-demand overview and per-deal analytics. Verify formula and UTC boundary rules, authentication and ownership, current versus period results, chart data, and transaction consistency with PostgreSQL 17 and Hybrid HTTPS. [Staff analytics metrics](business-rules.md#staff-analytics)
+
+Task 5.14.5 adds FIFO waitlist management, exclusive timed stock allocations, recovery, customer and staff views, and waitlist analytics. Verify the migration on an existing schema, lock and deadline behavior in PostgreSQL, and the join, promotion and checkout flow through Hybrid HTTPS. Task 5.14.6 follows with real-time delivery. [Waitlist lifecycle](business-rules.md#waitlist-and-exclusive-offers)
 
 Task 5.10 adds deal endpoints, a shared PostgreSQL-backed lifecycle processor, administrative stock transactions, and idempotent development deal seeding. Reservation expiry, payment reconciliation, and Angular deal pages remain in their respective milestones.
 
